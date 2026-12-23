@@ -25,6 +25,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **Generic controllers in the game**: a controller SDL doesn't know as a gamepad (an arcade stick or panel in
+  DirectInput mode) gets the same generic layout the launcher gives it, and the game reads gamecontrollerdb.txt as the
+  launcher does; before, they worked only in the launcher.
 
 ## 0.14.0-beta.1
 

@@ -29,6 +29,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
+#include "../recomp-common/gamepads.h"
 #include "../recomp-common/hotkey.h"
 #include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
@@ -118,6 +119,13 @@
 #include <vector>
 
 #include <zlib.h>
+
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+#ifdef __ANDROID__
+#include <dlfcn.h>
+#endif
 
 using namespace spelunk;
 
@@ -351,6 +359,84 @@ OwnShaderFolders OwnShaderFoldersOf(const std::string &settingsPath) {
     }
     const std::filesystem::path folder = recomp::shaders::PathOf(settingsPath).parent_path();
     return {recomp::shaders::GameFolder(folder), recomp::shaders::SharedFolder(folder, kLauncherName)};
+}
+
+// The folder the game program is in (the launcher's base_path, so the game reads the files the launcher does: on
+// macOS an app bundle's Contents/MacOS, not SDL_GetBasePath's Contents/Resources; on Android the folder the
+// libraries are unpacked to, each game's beside the launcher's)
+std::filesystem::path ProgramFolder() {
+#ifdef __APPLE__
+    // Not SDL_GetBasePath: inside an app bundle that is Contents/Resources, not Contents/MacOS.
+    char buffer[4096];
+    uint32_t size = sizeof buffer;
+    std::error_code error;
+    if (_NSGetExecutablePath(buffer, &size) == 0) {
+        std::filesystem::path program = std::filesystem::canonical(buffer, error);
+        if (!error) {
+            return program.parent_path();
+        }
+    }
+#endif
+#ifdef __ANDROID__
+    // (the folder the game's library is unpacked to, beside the launcher's)
+    Dl_info info;
+    if (dladdr(reinterpret_cast<void *>(&ProgramFolder), &info) && info.dli_fname) {
+        return std::filesystem::path(info.dli_fname).parent_path();
+    }
+#endif
+    // (SDL's paths are UTF-8: by their wide name on Windows, where an accent is not in the system's code page)
+    const char *base = SDL_GetBasePath();
+    return base ? recomp::shaders::PathOf(base) : std::filesystem::current_path();
+}
+
+// The launcher's own folder, where its Controllers page keeps a controller's layout (gamecontrollerdb.txt, which
+// recomp-common/gamepads.h has the launcher and every game read): RECOMP_LAUNCHER_INI names it, which the launcher
+// sets for the games it starts; else the game's folder tells it: a collection's <launcher>/Games/<game>, a launcher.ini
+// in the game's folder or up to three above it (a game's own launcher), or the launcher's folder beside the game's
+// (the layout before the collection kept its games in Games/, and portable mode's user/). The game's own folder if
+// none is found.
+std::filesystem::path LauncherFolder(const std::string &settingsPath) {
+    namespace fs = std::filesystem;
+    if (const char *ini = getenv("RECOMP_LAUNCHER_INI"); ini && *ini) {
+        const fs::path folder = recomp::shaders::PathOf(ini).parent_path();
+        if (!folder.empty()) {
+            return folder;
+        }
+    }
+    if (settingsPath.empty()) {
+        return {};
+    }
+    fs::path game = recomp::shaders::PathOf(settingsPath).parent_path();
+    if (game.empty()) {
+        game = ".";
+    }
+    std::error_code error;
+    // (a collection's game: <launcher>/Games/<game>/settings.ini)
+    const fs::path above = game.parent_path();
+    if (above.filename() == "Games" && !above.parent_path().empty()) {
+        return above.parent_path();
+    }
+    // (a launcher.ini in the game's folder or up to three above it: a single game's launcher keeps its own there)
+    fs::path at = game;
+    if (fs::is_regular_file(at / "launcher.ini", error)) {
+        return at;
+    }
+    for (int up = 0; up < 3; up++) {
+        if (!at.has_parent_path() || at.parent_path() == at) {
+            break;
+        }
+        at = at.parent_path();
+        if (fs::is_regular_file(at / "launcher.ini", error)) {
+            return at;
+        }
+    }
+    // (beside the game's: before the collection kept each game in its Games folder (<collection.parent>/<game> beside
+    // <collection.parent>/Spelunkomp), and portable mode's user/)
+    const fs::path beside = game.parent_path() / kLauncherName;
+    if (fs::is_directory(beside, error)) {
+        return beside;
+    }
+    return game;
 }
 
 // The port's own shaders: beside the program, or in a macOS app its Resources; SPELUNK_SHADERS for another folder
@@ -2830,6 +2916,42 @@ int main(int argc, char **argv) {
         }
         recomp::AssignPads(padChoices, seats, count, 2, controls.pads);
     };
+    // A gamepad into the first empty seat, each once: a controller given its mapping after it came can send both a
+    // joystick's event and a gamepad's (recomp-common/gamepads.h)
+    auto seatPad = [&](SDL_JoystickID id) {
+        for (SDL_Gamepad *p : seats) {
+            if (p && SDL_GetGamepadID(p) == id) {
+                return;
+            }
+        }
+        for (auto &p : seats) {
+            if (!p) {
+                p = SDL_OpenGamepad(id);
+                if (p) {
+                    // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
+                    const char *name = SDL_GetGamepadName(p);
+                    printf("gamepad: %s\n", name ? name : "(no name)");
+                }
+                break;
+            }
+        }
+        seated();
+    };
+    // Controllers SDL doesn't know as gamepads (issue #340): the launcher's layouts (gamecontrollerdb.txt beside the
+    // program and in the launcher's folder, recomp-common/gamepads.h), a generic mapping for what is still only a
+    // joystick (an arcade stick or panel in DirectInput mode: as the launcher does), and the pads connected now seated
+    if (!preview) {
+        recomp::AddGamepadMappings({ProgramFolder(), LauncherFolder(settingsPath)});
+        recomp::MapUnknownJoysticks();
+        int count = 0;
+        SDL_JoystickID *ids = SDL_GetJoysticks(&count);
+        for (int i = 0; ids && i < count; i++) {
+            if (SDL_IsGamepad(ids[i])) {
+                seatPad(ids[i]);
+            }
+        }
+        SDL_free(ids);
+    }
     // A key a control has been given (the launcher's Controllers page): it does only that, not a hotkey's work
     auto keyBound = [&](SDL_Scancode key) {
         for (int p = 0; p < 2; p++) {
@@ -4831,7 +4953,8 @@ int main(int argc, char **argv) {
                 continue;
             }
             idleMouse.Event(e);
-            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
+            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED &&
+                e.type != SDL_EVENT_JOYSTICK_ADDED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
                     bool leave = false;
@@ -4950,18 +5073,11 @@ int main(int argc, char **argv) {
                     toggleMenu();
                 }
             } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
-                for (auto &p : seats) {
-                    if (!p) {
-                        p = SDL_OpenGamepad(e.gdevice.which);
-                        if (p) {
-                            // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
-                            const char *name = SDL_GetGamepadName(p);
-                            printf("gamepad: %s\n", name ? name : "(no name)");
-                        }
-                        break;
-                    }
+                seatPad(e.gdevice.which);
+            } else if (e.type == SDL_EVENT_JOYSTICK_ADDED) {
+                if (recomp::MapUnknownJoystick(e.jdevice.which)) {
+                    seatPad(e.jdevice.which);
                 }
-                seated();
             } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
                 for (auto &p : seats) {
                     if (p && SDL_GetGamepadID(p) == e.gdevice.which) {
