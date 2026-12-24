@@ -16,6 +16,7 @@
 #             (REALTIME=1: once more in real time, the frames ahead run again early in the wait at their last
 #             millisecond, SPELUNK_AHEAD_EARLY_LATE: about 10 s more a game)
 # With the GPU and (SOFT=1 too) the software blitter.
+#   played    the run's last state: the game left the title (stage or score, where the game has them)
 #   tools/check_tools.sh ROMS [GAME...]   (BUILDS=build: the folder of each game's build, BUILDS/<id>/<id>)
 set -e
 cd "$(dirname "$0")/.."
@@ -47,12 +48,33 @@ for g in $GAMES; do
             echo "$g$MODE: $1: FAIL: $(cat $out/$2.txt) / $(cat $out/$3.txt)"; fail=1
         fi
     }
+    played() { # name (its end: a game played, not the title)
+        file=$out/$1.txt
+        line=$(awk '/^state: frame [0-9]+ hash [0-9a-f]+ vram [0-9a-f]+/ { print; exit }' "$file" 2>/dev/null || true)
+        if [ -z "$line" ]; then
+            echo "$g$MODE: $1: FAIL: no state line ($file)"; fail=1; return 0
+        fi
+        stage=$(printf '%s\n' "$line" | sed -n 's/.* stage \(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+        score=$(printf '%s\n' "$line" | sed -n 's/.* score \(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+        if [ -z "$stage" ] && [ -z "$score" ]; then
+            return 0 # (no stage or score: an older format, or a board with neither)
+        fi
+        good=0
+        if [ -n "$stage" ] && [ "$stage" -ge 0 ]; then good=1; fi
+        if [ -n "$score" ] && [ "$score" -ge 0 ]; then good=1; fi
+        if [ "$good" = 1 ]; then
+            echo "$g$MODE: $1: ok (in play: stage ${stage:--} score ${score:--})"
+        else
+            echo "$g$MODE: $1: FAIL: never left the title ($line)"; fail=1
+        fi
+    }
     for MODE in "" ${SOFT:+" --software"}; do
         # (two at a time: each opens a window, hidden)
         run idle $((SET + 600)) --features practice_point,rewind &
         run plain $((SET + 600)) --features -practice_point,-rewind &
         wait
         same "unused" idle plain
+        played plain
         run point $((SET + 600)) --features practice_point,rewind --press $SET:2:0x1000 --press $((SET + 300)):2:0x800 &
         run rewind $((REWIND + 140 + HOLD)) --features practice_point,rewind --press $REWIND:$HOLD:0x400 &
         wait
@@ -83,6 +105,7 @@ for g in $GAMES; do
         ahead ra0 0 &
         ahead ra2 2 &
         wait
+        played ra0
         SPELUNK_AHEAD_FORCE_CYCLE=7 ahead auto7 auto &
         SPELUNK_AHEAD_FORCE_CYCLE=1 ahead auto1 auto &
         wait

@@ -53,6 +53,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   as the picture had moved with it.
 - **Ibara Kuro's button labels** on the Controllers page and Set up buttons: button 3 is Full auto and button 4 is
   Formation; they were the other way round.
+- **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 
 ## 0.14.0-beta.1
 

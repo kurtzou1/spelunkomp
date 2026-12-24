@@ -718,15 +718,23 @@ struct Hw {
                     static_cast<unsigned long long>(wrongFrames), static_cast<unsigned long long>(checkedFrames), wrong, maxDraws, maxPasses, maxTile);
         }
         if (getenv("SPELUNK_REPORT_STATE")) {
-            // (the game's state, and all of VRAM's pixels)
+            // (the game's state, and all of VRAM's pixels; and with the game's hooks, the stage and the score: -1 while
+            // it is not a player's game)
             std::vector<uint16_t> all;
             vramAccess.readAll(all);
             uint64_t h = 0xCBF29CE484222325ull;
             for (uint16_t p : all) {
                 h = (h ^ p) * 0x100000001B3ull;
             }
-            fprintf(stderr, "state: frame %llu hash %016llx vram %016llx\n", static_cast<unsigned long long>(board->frame),
+            fprintf(stderr, "state: frame %llu hash %016llx vram %016llx", static_cast<unsigned long long>(board->frame),
                     static_cast<unsigned long long>(board->StateHash()), static_cast<unsigned long long>(h));
+            if (ThisGame().stage) {
+                fprintf(stderr, " stage %d", ThisGame().stage(*board));
+            }
+            if (ThisGame().score) {
+                fprintf(stderr, " score %lld", ThisGame().score(*board));
+            }
+            fprintf(stderr, "\n");
         }
         return checkVideo && wrongFrames ? 1 : 0;
     }
