@@ -9,6 +9,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
+  file of machine-readable JSON (`spelunk-check68k-1`): the counts, every mismatching block's registers, flags, cycles
+  and writes (before, expected, got) and its `exit_status`. Without `--json`, the human output and exit codes are unchanged.
 - **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
   unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
   Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a

@@ -6,6 +6,11 @@
 //   --game games/<id>/game.cfg   --roms FOLDER   --frames N
 //   --cpu interpreter|blocks|native|check   how the game's code is run (native: the translations linked in; check: a
 //                                      build with -DCHECK68K=ON, each translated block against the interpreter)
+//   --json FILE                        (--cpu check only) opt-in machine-readable JSON of the check's results, schema
+//                                      spelunk-check68k-1: the counts, every mismatching block (registers, flags,
+//                                      cycles, writes before/expected/got) and exit_status. Every mismatch is collected
+//                                      and the run ends with exit status 3 if there were any. No ROM, save state or
+//                                      local path is written; a baseline comparison is left for later.
 //   --shot FRAME:file.png              the picture after that frame, stood up as the player sees it (--raw-shots: as
 //                                      the board draws it, 320 x 240)
 //   --dump-ram FRAME:file              work RAM after that frame
@@ -112,10 +117,127 @@ std::vector<uint32_t> Turned(const uint32_t *in, int w, int h, int degrees, int 
     }
     return out;
 }
+
+// (--cpu check with --json: the check's results as JSON, schema spelunk-check68k-1; no ROM, save state or local path)
+std::string JsonString(const std::string &text) {
+    std::string out = "\"";
+    for (const char raw : text) {
+        const unsigned char ch = static_cast<unsigned char>(raw);
+        switch (ch) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\b': out += "\\b"; break;
+        case '\f': out += "\\f"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (ch < 0x20) {
+                char escaped[8];
+                snprintf(escaped, sizeof escaped, "\\u%04X", static_cast<unsigned>(ch));
+                out += escaped;
+            } else {
+                out += static_cast<char>(ch);
+            }
+        }
+    }
+    out += "\"";
+    return out;
+}
+
+std::string Hex(uint32_t value, int width) {
+    char buf[16];
+    snprintf(buf, sizeof buf, "%0*X", width, static_cast<unsigned>(value));
+    return std::string(buf);
+}
+
+std::string CheckStateJson(const CheckRegs &r) {
+    std::string out = "{\"registers\":{\"d\":[";
+    for (int n = 0; n < 8; n++) {
+        if (n) out += ",";
+        out += JsonString(Hex(r.d[n], 8));
+    }
+    out += "],\"a\":[";
+    for (int n = 0; n < 8; n++) {
+        if (n) out += ",";
+        out += JsonString(Hex(r.a[n], 8));
+    }
+    out += "],\"other_sp\":" + JsonString(Hex(r.otherSP, 8)) + ",\"pc\":" + JsonString(Hex(r.pc, 8)) + "},";
+    out += "\"flags\":{\"c\":" + std::to_string(r.c ? 1 : 0) + ",\"v\":" + std::to_string(r.v ? 1 : 0) +
+           ",\"z\":" + std::to_string(r.z ? 1 : 0) + ",\"n\":" + std::to_string(r.n ? 1 : 0) +
+           ",\"x\":" + std::to_string(r.x ? 1 : 0) + ",\"mask\":" + std::to_string(r.mask) +
+           ",\"supervisor\":" + std::to_string(r.supervisor ? 1 : 0) + ",\"trace\":" + std::to_string(r.trace ? 1 : 0) +
+           ",\"stopped\":" + std::to_string(r.stopped ? 1 : 0) + "},";
+    out += "\"cycles\":" + std::to_string(r.cycles) + "}";
+    return out;
+}
+
+std::string CheckWritesJson(const std::vector<CheckWrite> &writes) {
+    std::string out = "[";
+    for (size_t n = 0; n < writes.size(); n++) {
+        const CheckWrite &w = writes[n];
+        const int width = w.size == 0 ? 2 : w.size == 1 ? 4 : 8;
+        const char size = w.size == 0 ? 'b' : w.size == 1 ? 'w' : 'l';
+        if (n) out += ",";
+        out += "{\"address\":" + JsonString(Hex(w.address, 6)) + ",\"size\":" + JsonString(std::string(1, size)) +
+               ",\"value\":" + JsonString(Hex(w.value, width)) + "}";
+    }
+    out += "]";
+    return out;
+}
+
+bool WriteCheckJson(const std::string &path, const std::string &game, uint64_t ran, uint64_t framesRequested, uint64_t interpreted,
+                    int exitStatus) {
+    const std::vector<CheckMismatch> &mismatches = CheckMismatches();
+    FILE *f = fopen(path.c_str(), "wb");
+    if (!f) {
+        return false;
+    }
+    bool ok = true;
+    auto put = [&](const std::string &text) {
+        if (fwrite(text.data(), 1, text.size(), f) != text.size()) {
+            ok = false;
+        }
+    };
+    put("{\n");
+    put("  \"schema\": \"spelunk-check68k-1\",\n");
+    put("  \"game\": " + JsonString(game) + ",\n");
+    put("  \"frames\": " + std::to_string(ran) + ",\n");
+    put("  \"options\": {\"cpu\": \"check\", \"frames_requested\": " + std::to_string(framesRequested) + "},\n");
+    // (instructions_interpreted is board->cpu.interpreted, as in the human summary: on the check path the interpreter
+    // loop does not count its instructions, so it is normally 0 in check mode)
+    put("  \"counts\": {\"blocks_checked\": " + std::to_string(BlocksChecked()) +
+        ", \"blocks_mismatched\": " + std::to_string(BlocksMismatched()) +
+        ", \"blocks_unsure\": " + std::to_string(BlocksUnsure()) +
+        ", \"instructions_interpreted\": " + std::to_string(interpreted) + "},\n");
+    put("  \"mismatches\": [");
+    for (size_t n = 0; n < mismatches.size(); n++) {
+        const CheckMismatch &m = mismatches[n];
+        put(n ? ",\n" : "\n");
+        put("    {\"index\": " + std::to_string(m.index) + ", \"pc\": " + JsonString(Hex(m.pc, 8)) +
+            ", \"first_difference\": " + JsonString(m.firstDifference) + ",\n");
+        put("     \"before\": " + CheckStateJson(m.before) + ",\n");
+        put("     \"expected\": " + CheckStateJson(m.expected) + ",\n");
+        put("     \"got\": " + CheckStateJson(m.got) + ",\n");
+        put("     \"expected_writes\": " + CheckWritesJson(m.expectedWrites) + ",\n");
+        put("     \"got_writes\": " + CheckWritesJson(m.gotWrites) + "}");
+    }
+    put(mismatches.empty() ? "],\n" : "\n  ],\n");
+    put("  \"exit_status\": " + std::to_string(exitStatus) + "\n");
+    put("}\n");
+    if (fclose(f) != 0) {
+        ok = false;
+    }
+    if (!ok) {
+        remove(path.c_str()); // (do not leave a truncated result at the requested path)
+    }
+    return ok;
+}
 } // namespace
 
 int main(int argc, char **argv) {
-    std::string configPath, romFolder = "rom", cpuMode = "native", z80Mode = "native", z80EntriesPath, hashLog, entriesPath, loadState, scoresPath, wavPath, programPath;
+    std::string configPath, romFolder = "rom", cpuMode = "native", z80Mode = "native", z80EntriesPath, hashLog, entriesPath, loadState, scoresPath, wavPath, programPath,
+                jsonPath;
     std::vector<int16_t> wav;
     int musicVolume = 100, effectsVolume = 100;
     uint64_t frames = 600, autoSeed = 0, autoFrom = 400;
@@ -167,6 +289,12 @@ int main(int argc, char **argv) {
             frames = strtoull(next().c_str(), nullptr, 0);
         } else if (a == "--cpu") {
             cpuMode = next();
+        } else if (a == "--json") {
+            jsonPath = next();
+            if (jsonPath.empty()) {
+                fprintf(stderr, "--json wants FILE\n");
+                return 2;
+            }
         } else if (a == "--shot") {
             frameAnd(shots);
         } else if (a == "--raw-shots") {
@@ -274,6 +402,18 @@ int main(int argc, char **argv) {
             fprintf(stderr, "unknown argument %s\n", a.c_str());
             return 2;
         }
+    }
+    if (!jsonPath.empty()) {
+        if (cpuMode != "check") {
+            fprintf(stderr, "--json is only for --cpu check\n");
+            return 2;
+        }
+        if (!programPath.empty()) {
+            fprintf(stderr, "--json cannot be used with --dump-program\n");
+            return 2;
+        }
+        // (keep checking after a mismatch so that every one is collected; the run ends with exit status 3)
+        SetCheckContinue(true);
     }
 
     GameConfig config;
@@ -685,6 +825,14 @@ int main(int argc, char **argv) {
             }
             fclose(out);
         }
+    }
+    if (!jsonPath.empty()) {
+        const int exitStatus = BlocksMismatched() > 0 ? 3 : 0;
+        if (!WriteCheckJson(jsonPath, config["id"], ran, frames, board->cpu.interpreted, exitStatus)) {
+            fprintf(stderr, "cannot write %s\n", jsonPath.c_str());
+            return 2;
+        }
+        return exitStatus;
     }
     return 0;
 }
