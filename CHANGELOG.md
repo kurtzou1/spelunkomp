@@ -56,6 +56,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   screen. The window's shape (`shape`) is kept too: when the picture's shape, or the side art or gadgets widen it,
   changed since, only its place and height are put back and the width fits the new shape. Full screen and maximised
   windows are not kept.
+- **GP9001 sprite clock budget, opt-in** (issue #388): `spelunk-headless` on the Toaplan 2 boards takes
+  `SPELUNK_GP9001_SPRITE_CLOCKS=N` to override the sprites' 432 * 262-clock budget on both GP9001s where a board has
+  two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
+  and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
+  default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 
 ### Changed
 

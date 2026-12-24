@@ -19,9 +19,6 @@ namespace {
     constexpr int kLayerDx[3] = {-0x1D6, -0x1D8, -0x1DA};
     constexpr int kLayerDy = -0x1EF;
     constexpr int kSpriteDx = -0x1CC, kSpriteDy = -0x1EF;
-    // The chip's time for the sprites in a frame, in its own cycles (MAME's guess: the whole screen's, 432 x 262; 8 for
-    // each sprite, 32 for each 8 x 8 piece of one): the rest of a long list is not drawn
-    constexpr int kSpriteClocks = 432 * 262;
 
     uint32_t Colour(uint16_t c) {
         const uint32_t r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
@@ -73,6 +70,18 @@ void Gp9001::Reset() {
     // (the scroll registers as the chip's reset leaves them: each 0 written, the sprites' with their offset)
     spriteScroll[0] = SignExtend9(static_cast<uint16_t>(kSpriteDx));
     spriteScroll[1] = SignExtend9(static_cast<uint16_t>(kSpriteDy));
+}
+
+void Gp9001::SetSpriteClockBudget(uint32_t clocks) {
+    m_spriteClockBudget = clocks;
+}
+
+uint32_t Gp9001::SpriteClockBudget() const {
+    return m_spriteClockBudget;
+}
+
+void Gp9001::ResetSpriteClockBudget() {
+    m_spriteClockBudget = kDefaultSpriteClockBudget;
 }
 
 uint16_t Gp9001::Read(uint32_t offset, bool sideRun) {
@@ -187,6 +196,10 @@ void Gp9001::DrawPens(uint16_t *pens) const {
     static thread_local std::vector<uint8_t> pri;
     std::fill(pens, pens + kWidth * kHeight, 0);
     pri.assign(kWidth * kHeight, 0);
+    spritesTruncated = 0;
+    spritesNotStarted = 0;
+    spritePiecesDropped = 0;
+    spriteClocksUsed = 0;
     const uint32_t tiles = static_cast<uint32_t>(pixels.size() / 64);
 
     // The three layers, back to front. A tile's priority (bits 8-11 of its first word, the lowest bit not counted) is
@@ -224,17 +237,30 @@ void Gp9001::DrawPens(uint16_t *pens) const {
         }
     }
 
-    // The sprites, in the list's order: each drawn over what has the same priority or less
+    // The sprites, in the list's order: each drawn over what has the same priority or less. Each list entry charges 8
+    // of the budget's clocks and each 8 x 8 piece 32; an entry or piece that would go past the budget is not drawn,
+    // and the rest of the list is not either
     {
-        int clocks = 0;
+        uint64_t clocks = 0;
+        const uint64_t budget = m_spriteClockBudget;
         const uint16_t *list = spriteBuffer.data();
         int oldX = -static_cast<int>(spriteScroll[0]) & 0x1FF, oldY = -static_cast<int>(spriteScroll[1]) & 0x1FF;
         uint32_t drawn = 0;
+        auto countEnabled = [&](unsigned from) {
+            uint32_t count = 0;
+            for (unsigned at = from; at < 0x400; at += 4) {
+                if (list[at] & 0x8000) {
+                    count++;
+                }
+            }
+            return count;
+        };
         for (unsigned offs = 0; offs < 0x400; offs += 4) {
-            clocks += 8;
-            if (clocks > kSpriteClocks) {
+            if (clocks + 8 > budget) {
+                spritesNotStarted = countEnabled(offs);
                 break;
             }
+            clocks += 8;
             const uint16_t attributes = list[offs];
             if (!(attributes & 0x8000)) {
                 continue;
@@ -283,14 +309,16 @@ void Gp9001::DrawPens(uint16_t *pens) const {
             flipX ^= (flip[3] & 1) != 0;
             flipY ^= (flip[3] & 2) != 0;
             bool over = false;
+            uint32_t pieces = 0;
             for (int dy = 0; dy < height && !over; dy += 8) {
                 const int py = flipY ? by - dy : by + dy;
                 for (int dx = 0; dx < width; dx += 8) {
-                    clocks += 32;
-                    if (clocks > kSpriteClocks) {
+                    if (clocks + 32 > budget) {
                         over = true;
                         break;
                     }
+                    clocks += 32;
+                    pieces++;
                     const int px = flipX ? bx - dx : bx + dx;
                     if (tiles) {
                         const uint32_t piece = banked ? (static_cast<uint32_t>(objectBank[(code >> 15) & 7]) << 15) | (code & 0x7FFF) : code;
@@ -318,9 +346,14 @@ void Gp9001::DrawPens(uint16_t *pens) const {
                 }
             }
             if (over) {
+                spritesTruncated++;
+                const uint32_t totalPieces = static_cast<uint32_t>(width / 8) * static_cast<uint32_t>(height / 8);
+                spritePiecesDropped = totalPieces - pieces;
+                spritesNotStarted = countEnabled(offs + 4);
                 break;
             }
         }
+        spriteClocksUsed = static_cast<uint32_t>(clocks);
         spritesDrawn = drawn;
     }
 
