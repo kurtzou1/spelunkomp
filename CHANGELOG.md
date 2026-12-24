@@ -9,6 +9,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`tools/fx68kbench`: a synthetic 68k instruction-form bench** (issue #213). A small, ROM-free corpus of MC68000UM/ISA
+  instruction forms (DIVU, DIVS, MOVEM, ABCD, Bcc, STOP, MOVE, interrupts and odd-address accesses) checked against
+  the port's interpreter, with an optional external fx68k reference check.
 - **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
   unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
   Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a
