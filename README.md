@@ -256,7 +256,7 @@ Please don't attach ROM sets, save states or anything else from the game.
 Player 2 on the same keyboard: I K J L to move, Q W E A the buttons, 2 Start, 6 coin.
 
 The first two gamepads are players 1 and 2. Everything can be remapped on the launcher's Controllers page, including a
-key or button of your own to open the in-game menu (a cabinet's spare button, say).
+key or button of your own to open the in-game menu (a cabinet's spare button, say). The cog in the menu's top row changes its colours.
 
 ## Building
 
