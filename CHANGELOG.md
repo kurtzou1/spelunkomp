@@ -76,6 +76,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **PGM games (Ketsui, DoDonPachi Dai-Ou-Jou): sound after the test menu's Exit**: leaving the test menu resets the
+  sound chip while the board runs, and the reset made a silent sample for every sample time since power on, so the game
+  was silent for as long as it had run; the chip's clock now goes on from the reset.
 - **Score by stage in SaiDaiOuJou, Mushihimesama Matsuri, Raiden II, Raiden DX and Twin Eagle II** counts a stage's
   results (items, hits, no miss, bombs, medals) in the stage they were made in: these games pay them after moving on to
   the next stage, and they were counted there. Best scores kept for a stage before this may be off by a bonus.
