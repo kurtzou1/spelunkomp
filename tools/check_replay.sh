@@ -12,6 +12,8 @@
 #   power-on  recorded from the game's first frame (the board as it is made: a small file)
 #   late      plain's, played from frame 2000 of its run (the player's score table made by then: the replay's own given)
 #   slowdown  recorded with Slowdown as the board off, played from a run with it on (the replay's timing from its first frame)
+#   touch     recorded with a finger on the picture and Touch movement 1:1 (where the ship was put is in the file too), the
+#             finger already moving as it begins; touch-rewind the same with rewind held in the middle
 # Each must end "exactly as recorded", none be found not as recorded on the way (the check of RAM every second), and
 # the player's board be back after it as it was kept.
 #   tools/check_replay.sh ROMS [GAME...]   (BUILDS=build: the folder of each game's build, BUILDS/<id>/<id>)
@@ -24,6 +26,7 @@ SET=${SET:-5000}
 LENGTH=${LENGTH:-1000}
 BUILDS=${BUILDS:-./build}
 STICK=$(awk -v from=$SET -v n=$LENGTH 'BEGIN { f = from; for (i = 0; f < from + n; i++) { k = 1 + (i * 7) % 9; printf " --press %d:%d:%d", f, k, 2 ^ (i % 4); f += k + i % 3 } }')
+FINGER=$(awk -v from=$SET -v n=$LENGTH 'BEGIN { f = from - 60; x = 0.5; y = 0.42; for (i = 0; f < from + n; i++) { k = 8 + (i * 13) % 40; u = 0.1 + (i * 37) % 80 / 100; v = 0.3 + (i * 23) % 34 / 100; printf " --drag %d:%d:%.2f,%.2f:%.2f,%.2f", f, k, x, y, u, v; x = u; y = v; f += k + (i % 4 ? 0 : 9) } }')
 PLAY="--system 4100:5:0x10 --press 4300:5:0x10 --press 4400:5:0x10 --press 4500:5:0x10 --press 4600:5:0x10 --press 4700:5:0x10 --press 4800:5:0x10 --press 4900:99999:0x11"
 fail=0
 for g in $GAMES; do
@@ -68,5 +71,9 @@ for g in $GAMES; do
     played plain seek 10 --press 60:2:0x08 --press 700:2:0x04 --press 800:2:0x04 --press 900:2:0x08 &
     wait
     played plain late 2000
+    TOUCH="--window-size 540x1200 --touch-direct $FINGER"
+    check touch $SET --features -rewind $TOUCH &
+    check touch-rewind $SET --features rewind --press $((SET + LENGTH / 2)):60:0x400 $TOUCH &
+    wait
 done
 exit $fail

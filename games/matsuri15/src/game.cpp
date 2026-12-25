@@ -71,7 +71,7 @@ namespace {
         }
         if (const uint32_t box = Long(board, kShipBox)) {
             Box(board, box, HitBox::Ship, out);
-        } else {
+        } else if (Long(board, kShipX) != 0) { // (0 while the mode, the shot and the ship are chosen: no ship of the player's)
             // (out of harm the game makes no box: drawn where it would be, its size as the game's)
             const float x = Fixed(board, kShipAt), y = Fixed(board, kShipAt + 4), r = 2.625f;
             out.push_back({y - r, x - r, y + r, x + r, HitBox::Ship});

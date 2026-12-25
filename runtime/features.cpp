@@ -168,6 +168,11 @@ namespace {
              "readout and online play's names and notes; and the gadgets' panels beside it. Soft is the default, Faint shows "
              "more of the picture, High contrast the most solid. The game's own graphics and the menu are as they are.",
              0, {"Soft", "Faint", "High contrast"}},
+            // (port/hud.h: OverlaySizeOf)
+            {"overlay_text", "Display", "Overlay text",
+             "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
+             "readouts. A line that doesn't fit is drawn smaller.",
+             0, {"Medium", "Large", "Extra large", "Small"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",
@@ -519,8 +524,8 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             list.push_back({"touch_direct", "Controls", "Touch movement 1:1",
                             "The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: "
                             "it is put there each frame, not steered at the game's own speed. Easier than the board, so off "
-                            "unless chosen. Not while a replay is recorded or online, where the finger is followed as ever; "
-                            "a practice point's replay of the last attempt does not follow it.",
+                            "unless chosen. Not online, where the finger is followed as ever. A replay, and a practice point's "
+                            "of the last attempt, play it as it was.",
                             0, {}});
         }
 #endif

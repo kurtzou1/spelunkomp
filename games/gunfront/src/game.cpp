@@ -219,6 +219,13 @@ const Game &ThisGame() {
             InstallJapheis(board);
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_steeredIn);
+            ar.Pod(g_askedIn);
+            ar.Pod(g_to);
+            ar.Pod(g_from);
+            ar.Pod(g_held);
+        };
         g.shipAt = ShipAt;
         g.playing = [](Board &board) { return Playing(board); };
         g.score = [](const Board &board) {

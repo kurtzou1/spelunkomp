@@ -158,6 +158,11 @@ namespace {
             across = keptAcross;
             along = keptAlong;
         }
+        // (held against a side, the view not at the field's yet: a step taken, just up to the stick's edge, so that the view
+        // goes on with it; the ship is then the view's step off the side at most)
+        if (pushAcross && !across && ViewStep((view + viewStep) & 0xFFFF, static_cast<int16_t>((tryAcross >> 2) * 3))) {
+            putAcross = (pushAcross < 0 ? kAcrossEdges[0] : kAcrossEdges[1] - 1) - tryAcross;
+        }
         PutWord(board, kShipsRec + kShipAcross, putAcross);
         PutWord(board, kShipsRec + kShipAlong, putAlong);
         return true;

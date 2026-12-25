@@ -42,6 +42,9 @@ constexpr int kStages = static_cast<int>(sizeof kStarts / sizeof kStarts[0]);
 // 3 while the objects run; other values while a part is made ready and on the screens without the ships
 constexpr uint32_t kPhase = 0xA5FC;
 constexpr uint16_t kPhasePlayed = 3;
+// The missions to pick from (83E71): 2 with no player in the game yet and the attract show over. It reads left, right and
+// Start, and none of the other buttons
+constexpr uint16_t kPhaseShown = 2;
 // Not 0 while the ships are flown by the game (off the carrier, and from one stage to the next)
 constexpr uint32_t kControlsHeld = 0xA776;
 // In a new game's routine (827CA: the players in it as its argument), just after it has put 0 in kPart; the mission is the one
