@@ -79,6 +79,15 @@ constexpr uint32_t kBoxes = 0x10000;
 // The picture's corner in the game's places (words: the COP's registers for putting sprites)
 constexpr uint32_t kCornerAcross = 0x6D8, kCornerDown = 0x6DA;
 
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt; found 2026-12-24) ---
+// Raiden II's (games/raiden2/src/raiden2.h), at other places: a ship flown by a player (87A79, its object in BP) goes up
+// with the scroll, then by the stick (8F99F), and is kept within the same edges, from the view's corner (kViewAcross,
+// kViewUp). kStepTaken is where the stick's step has been added and the edges are still to be seen to. The object's places
+// are 16.16, the fraction in the word before
+constexpr uint32_t kStepTaken = 0x87A92, kViewAcross = 0xA1A6, kViewUp = 0xA1A8;
+constexpr int kAcrossEdges[2] = {0x08, 0xE8}, kUpEdges[2] = {0x10, 0x130};
+constexpr double kBoxBelow = 3.5; // (the middle of its box is this far below its place)
+
 // --- The boss ---
 // The tune playing, in the Z80's RAM (a byte: the low one of the sound command 80nn): the Z80's program keeps a record of 87
 // bytes for each channel with the command it plays, from 2063, and this is the third music channel's. Found: 1A is asked for

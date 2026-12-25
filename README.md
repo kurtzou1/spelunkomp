@@ -117,11 +117,11 @@ The games' names are their owners' trademarks.
   in sight), as some of Cave's own phone ports played. An on-screen stick instead is a setting away.
   In most games, **Controls → Touch profile → Auto shot** fires for you. Tap Focus for held
   Shot and Rapid to switch back, with Bomb under it on the left (**Auto shot buttons**: Right for the left hand); in
-  Psikyo's games, where held Shot charges an attack, that button is Magic or Charge instead. In the CV1000 games,
-  Ketsui, Espgaluda, ESP Ra.De., Dangun Feveron, Hotdog Storm, the DonPachi games, Psikyo's games, Air Gallet,
-  Mazinger Z, Raizing's games (all but Kingdom Grandprix), Batsugun, Dogyuun, V-Five, Truxton II, Sengeki Striker,
-  Cyvern, Raiden Fighters, Storm Blade and Twin Eagle II, **Controls → Touch movement 1:1** moves the ship exactly as
-  your finger moves.
+  Psikyo's games, where held Shot charges an attack, that button is Magic or Charge instead, and elsewhere what the
+  game does with it (Lock, Boost, Aura), or none where held Shot does nothing. In the CV1000 games, Ketsui, Espgaluda,
+  ESP Ra.De., Dangun Feveron, Hotdog Storm, the DonPachi games, Psikyo's games, Air Gallet, Mazinger Z, Raizing's games
+  (all but Kingdom Grandprix), Batsugun, Dogyuun, V-Five, Truxton II, Sengeki Striker, Cyvern, the Raiden games, Storm
+  Blade, Twin Eagle II and Gun Frontier, **Controls → Touch movement 1:1** moves the ship exactly as your finger moves.
 
 ## Playing
 

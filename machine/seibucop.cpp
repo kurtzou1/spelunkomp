@@ -43,7 +43,8 @@ void SeibuCop::BeamTo(uint64_t time) {
 
 void SeibuCop::Store(uint32_t at, uint8_t value) {
     if (at <= watchHi && at >= watchLo) {
-        fprintf(stderr, "write frame %llu line %lld main pc %05X [%05X] = %02X\n", static_cast<unsigned long long>(frame),
+        fprintf(stderr, "write frame %llu clock %llu line %lld main pc %05X [%05X] = %02X\n", static_cast<unsigned long long>(frame),
+                static_cast<unsigned long long>(cpu.AccessTime()),
                 (static_cast<long long>(cpu.AccessTime()) - static_cast<long long>(FrameStart(frame))) / static_cast<long long>(kLineCycles),
                 cpu.Pc(), at, value);
     }
@@ -140,7 +141,7 @@ uint16_t SeibuCop::Register(uint32_t address) {
     case 0x5A0:
     case 0x5A2:
     case 0x5A4:
-    case 0x5A6: return static_cast<uint16_t>(cpu.AccessTime() % (Word(0x42C) + 1u)); // (random, up to the most the game set)
+    case 0x5A6: return static_cast<uint16_t>((randomByFrame ? frame & 0xFFFF : cpu.AccessTime()) % (Word(0x42C) + 1u)); // (random, up to the most the game set)
     case 0x5B0: return m_cop.status;
     case 0x5B2: return m_cop.distance;
     case 0x5B4: return m_cop.angle;

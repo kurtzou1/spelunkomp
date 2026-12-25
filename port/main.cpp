@@ -994,7 +994,9 @@ int main(int argc, char **argv) {
             if (const auto id = std::find(ids.begin(), ids.end(), text); !text.empty() && id != ids.end()) {
                 value = static_cast<int>(id - ids.begin());
             }
-            features[at] = value;
+            if (FeatureTakes(at, value)) { // (else said, and left as it was)
+                features[at] = value;
+            }
         }
         if (comma == std::string::npos) {
             break;
@@ -1557,7 +1559,7 @@ int main(int argc, char **argv) {
     const auto configured = [&](const char *key) { return config.count(key) ? config[key] : std::string(); };
     port::TouchControls touch(configured("buttons"), configured("touch_auto_shot_hides"), configured("touch_auto_shot_top"),
                               configured("touch_auto_shot_both"), configured("touch_auto_shot_bomb"),
-                              configured("touch_auto_shot_turn"));
+                              configured("touch_auto_shot_turn"), configured("touch_auto_shot_fires"));
     // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
     // ship was put; the main loop says, each frame)
     bool touchDirectLet = true;
@@ -6461,7 +6463,7 @@ int main(int argc, char **argv) {
             if (wantsVram && !fromVram) {
                 fprintf(stderr, "side art: %s wants VRAM that is not there (a CV1000's alone)\n", it->second->file.c_str());
             } else if (wantsLayers && !fromLayers) {
-                fprintf(stderr, "side art: %s wants layers this board does not draw apart (a PGM's alone)\n", it->second->file.c_str());
+                fprintf(stderr, "side art: %s wants layers this board does not draw apart (a PGM's, and Seibu's V30 boards')\n", it->second->file.c_str());
             } else if (fromLayers ? port::SaveSideArt(sideArtOut, *it->second, art, artW, artH) : (fromVram ? port::SaveSideArt(sideArtOut, whole, art, artW, artH) : port::SaveSideArt(sideArtOut, *it->second, turned, turnedW, turnedH))) {
                 sideArtSaved++;
             } else {

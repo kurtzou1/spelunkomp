@@ -108,6 +108,7 @@ public:
     // (for the tools: writes to `ram` in lo..hi printed, SPELUNK_WATCH; COP commands of a number never seen, counted)
     uint32_t watchLo = 1, watchHi = 0;
     uint32_t unknownCommands = 0;
+    bool randomByFrame = false; // (the COP's random numbers the same all through a frame: for tools/reference/raiden2)
 
 private:
     std::vector<uint8_t> m_shown;   // the sprite chip's copy (4 KB)

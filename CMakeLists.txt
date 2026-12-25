@@ -456,6 +456,8 @@ add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp m
 # The Z80 interpreter's self-test (tests/z80_test.cpp: R's top bit kept while its low seven bits count): built only
 # when asked for
 add_executable(z80-test EXCLUDE_FROM_ALL tests/z80_test.cpp machine/z80.cpp)
+# Every opcode of the V30 with the chip's clocks (tests/v30_times_test.cpp): built only when asked for
+add_executable(v30-times-test EXCLUDE_FROM_ALL tests/v30_times_test.cpp machine/v30.cpp)
 # The SH-3's unknown on-chip registers kept by address (tests/sh3_test.cpp): built only when asked for
 add_executable(sh3-test EXCLUDE_FROM_ALL tests/sh3_test.cpp)
 target_link_libraries(sh3-test PRIVATE ${P}machine)

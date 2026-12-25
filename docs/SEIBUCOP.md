@@ -53,9 +53,24 @@ It is the same board with a few things moved, and `seibucop_dx = 1` in game.cfg 
 - **How long the COP takes is not known, and here it takes no time.** Nothing published has it from a board: MAME gives it
   none, and the FPGA cores of August 2026 (MiSTer-devel's and spacestate1's Arcade-Raiden2_MiSTer) stop the CPU while it works,
   but for as long as their own logic needs, which neither says is the board's.
-- So this is the board's speed at its quickest. In play the game waits for the next frame for 55 to 71% of its time (stages 1,
-  3, 5 and 8, made-up play), and is hardly ever late. A board that slows down in a busy scene would do so where this does not.
+- So this is the board's speed at its quickest. In play the game waits for the next frame for 56 to 71% of its time (Raiden II's
+  parts 3 and 8, Raiden DX's 3, made-up play), and is hardly ever late. A board that slows down in a busy scene would do so
+  where this does not.
   A recording of a board, with its controls or its attract show, is what would settle it.
+
+### The V30 against the FPGA core
+
+2026-12-24: the CPU board of MiSTer-devel's Arcade-Raiden2_MiSTer (August 2026) run in Verilator beside the port, with the same
+program, controls and random numbers (`tools/reference/raiden2`; its V30 is the one of [SEIBUV30.md](SEIBUV30.md)). The time its COP
+takes was left out, as it is the core's own: 5,800 clocks in a usual frame, 13,300 at most, of 288,354.
+
+- Three scenes of 2,200 frames from power-on, 1,500 of them made-up play (Raiden II's parts 3 and 8, Raiden DX's 3): the sprites
+  are handed over in the same frames, and within 29 clocks of the core's. Both miss the same ones.
+- So the V30 keeps the core's time on these games too, and what the COP takes is the one thing not known here.
+- What is shown was the same until 483 frames on (Raiden II) and beyond, then came apart: the core's COP has its sines from a
+  table, so the last bits of an object's speed differ from the port's, which are worked out as MAME does. Which is the chip's is
+  not known.
+- The core takes some interrupts twice, as Raiden's does; that was put right in the copy that was run.
 
 ## The features
 
@@ -71,6 +86,10 @@ what Raiden DX has otherwise is after them.
   ship's usual test is passed on to it.
 - **Bombs and ships never run out**, **Hit boxes** (the lists the game gives the COP; a bullet is a single dot) and the score by
   stage.
+- **Scores kept**: every ranking (one player's and two's; in Raiden DX, those of each mission) from one launch to the next
+  (`score_table`, runtime/score_table.h).
+- **Side art**: the title and the two fighters, without the text layer (`layers`: port/hw_seibuv30.h's LayerArt).
+- **Touch movement 1:1** (Android).
 
 Raiden DX:
 

@@ -189,5 +189,8 @@ enum class ToolkitFeature { Screen, Scaling, Shader, ScanlineDirection, RunAhead
 size_t FeatureIndex(ToolkitFeature feature);
 // (the Shader feature's Your own: kYourOwnShader, runtime/own_shader.h)
 size_t FeatureIndex(const std::string &name);
+// Whether the feature at `at` has a value `value` (--features NAME=VALUE: a choice's first is 0, so Start at stage's sixth
+// is 5). Says on stderr what it takes when not: a stage past the last is one the game has no beginning for
+bool FeatureTakes(size_t at, int value);
 
 } // namespace spelunk

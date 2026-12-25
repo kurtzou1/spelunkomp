@@ -158,9 +158,21 @@ namespace {
     struct Pending {
         bool put = false, hold = false;
         Place at{};
-        int view = 0; // (as 1:1 asked)
+        int view = 0;       // (as 1:1 asked)
+        uint64_t asked = 0; // (the frame it was asked in ...
+        Place from{};       // ... and the ship's place then)
     };
     Pending g_pending;
+    // What 1:1 asked, for the ship's move that begins now. A frame of the game's that runs late makes the move in the
+    // board's next, and frames are run in between that are then taken back (run-ahead's, the input lag readout's looks):
+    // so it is not used up, but holds for the first move from where the ship was as it was asked, a few frames on at most.
+    // Not that frame come again after rewind, a save state or Reset
+    constexpr uint64_t kAskedFor = 8;
+    Pending Asked(const Board &board) {
+        const bool now = board.frame >= g_pending.asked && board.frame <= g_pending.asked + kAskedFor &&
+                         Long(board, kPlayer1) == g_pending.from.along && Long(board, kPlayer1 + 4) == g_pending.from.across;
+        return now ? g_pending : Pending{};
+    }
     double g_to[2];
     bool g_asked = false;
     bool MoveShip(Board &board, float &x, float &y, bool put) {
@@ -172,6 +184,7 @@ namespace {
         const int kind = Byte(board, kPlayer1 + kKindOffset) & 3;
         const int least = kind == 3 ? kAlongLeastKind3 : kAlongEdges[0];
         const int view = Signed(board, kCamera), moved = ViewMoved(board, view, Long(board, kPlayer1 + 4));
+        const Place from{Long(board, kPlayer1), Long(board, kPlayer1 + 4)};
         if (!put) {
             const double field = std::clamp(static_cast<double>(y) - 0.5 + moved,
                                             static_cast<double>(std::max(kAcrossEdges[0], moved + kBandAcross[0])),
@@ -181,7 +194,7 @@ namespace {
             x = static_cast<float>(g_to[0]);
             y = static_cast<float>(g_to[1]);
             g_asked = true;
-            g_pending = {false, true, {}, view};
+            g_pending = {false, true, {}, view, board.frame, from};
             return true;
         }
         const double to[2] = {g_asked ? g_to[0] : x, g_asked ? g_to[1] : y};
@@ -202,14 +215,13 @@ namespace {
                 bestMiss = miss;
             }
         }
-        g_pending = {true, false, best, view};
+        g_pending = {true, false, best, view, board.frame, from};
         return true;
     }
     // As the players' ships move (after the view): the ship put where 1:1 asked for it, or held where it is in the
     // picture, the view's move taken with it
     void PutShip(Board &board) {
-        const Pending pending = g_pending;
-        g_pending = {};
+        const Pending pending = Asked(board);
         if (!Steered(board)) {
             return;
         }
