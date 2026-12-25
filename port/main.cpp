@@ -2384,6 +2384,7 @@ int main(int argc, char **argv) {
             uint32_t held[3];   // (the controls it was given, as held)
             bool late;          // (it had no new picture: the speed readout's)
             uint64_t frame = 0, hash = 0; // (the board's frame and state hash after it: --state-log's)
+            port::StageScores::Reading scored; // (the score and stage after it: the gadgets')
             std::vector<int16_t> sound;
         };
         std::deque<Frame> frames; // (the frames run ahead of the game's own, oldest first; the board after the last)
@@ -4777,6 +4778,7 @@ int main(int argc, char **argv) {
         if (ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
         }
+        f.scored = port::Gadgets::ReadScores(ThisGame(), *board);
         controls.forced = nullptr;
         controls.forcedAutofire = false;
         f.sound.assign(hw.Sound().begin() + static_cast<std::ptrdiff_t>(soundBefore), hw.Sound().end());
@@ -5840,6 +5842,7 @@ int main(int argc, char **argv) {
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();
+        bool aheadTook = false; // (this frame is one run ahead before: aheadKept.took)
         if (!rewinding) {
         // (a replay file: a check's, at its frame; online, none)
         if (replayRecordAt && frameCount >= replayRecordAt) {
@@ -5887,6 +5890,7 @@ int main(int argc, char **argv) {
         early.started = false;
         earlySettle();
         const bool frameTaken = aheadKept.taken && !netOn;
+        aheadTook = frameTaken;
         if (frameTaken) {
             // (the frame ahead, run last time, is this one: its sound now)
             aheadKept.taken = false;
@@ -6221,6 +6225,8 @@ int main(int argc, char **argv) {
         const bool aheadMay = !(checkVideo || rewinding || unseen || booting || paused || replayRun.skipTo || speed != recomp::layout::kFull);
         const int ahead = aheadMay ? aheadSet() : 0;
         const bool wantPixels = (!useGpu && !shading) || pictures || shots.count(frameCount) || sideArtAt.count(frameCount);
+        // (the score by stage is the game's own frame's: one ahead may show a score that is then not made)
+        const port::StageScores::Reading scored = aheadTook ? aheadKept.took.scored : port::Gadgets::ReadScores(ThisGame(), *board, netOn);
         uint32_t aheadHeld[3] = {};
         const bool keepAhead = (ahead == 1 || ahead == 2) && !netOn && controls.Sample(aheadHeld) && aheadKeepable() &&
                                static_cast<int>(aheadKept.frames.size()) <= ahead;
@@ -6369,7 +6375,7 @@ int main(int argc, char **argv) {
                                     on("endless_bombs") || on("to_boss") || on("start_stage") ||
                                     std::any_of(ThisGame().easier.begin(), ThisGame().easier.end(), [&](const std::string &name) { return on(name.c_str()); }));
                 if (gadgets.Frame(ThisGame(), *board, board->inputs[0], static_cast<int>((60 - lateFrames) * 100 / 60), place(), ow, oh, features,
-                                  overlayOpacity(), menuTurnNow(), helped)) {
+                                  overlayOpacity(), menuTurnNow(), helped, &scored)) {
                     gadgetsStale = true;
                 }
                 saveBests();
