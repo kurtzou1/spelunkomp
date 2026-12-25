@@ -27,6 +27,8 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Gadgets", "Gadgets"},
     {"Soft", "Suave"},
     {"Overlay opacity", "Opacidad de las superposiciones"},
+    {"Overlay text", "Texto de las superposiciones"},
+    {"Extra large", "Muy grande"},
     {"Faint", "Tenue"},
     {"High contrast", "Alto contraste"},
     {"Speed graph", "Gráfico de velocidad"},

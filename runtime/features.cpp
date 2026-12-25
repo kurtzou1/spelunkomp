@@ -168,6 +168,11 @@ namespace {
              "readout and online play's names and notes; and the gadgets' panels beside it. Soft is the default, Faint shows "
              "more of the picture, High contrast the most solid. The game's own graphics and the menu are as they are.",
              0, {"Soft", "Faint", "High contrast"}},
+            // (port/hud.h: OverlaySizeOf)
+            {"overlay_text", "Display", "Overlay text",
+             "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
+             "readouts. A line that doesn't fit is drawn smaller.",
+             0, {"Medium", "Large", "Extra large", "Small"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",

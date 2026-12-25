@@ -27,6 +27,8 @@ inline constexpr recomp::i18n::Entry kPortuguese[] = {
     {"Sound filter", "Filtro de som"},
     {"Soft", "Suave"},
     {"Overlay opacity", "Opacidade das sobreposições"},
+    {"Overlay text", "Texto das sobreposições"},
+    {"Extra large", "Muito grande"},
     {"Faint", "Discreto"},
     {"High contrast", "Alto contraste"},
     {"Speed graph", "Gráfico de velocidade"},

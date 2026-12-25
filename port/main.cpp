@@ -190,7 +190,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -2247,6 +2247,10 @@ int main(int argc, char **argv) {
     auto overlayOpacity = [&]() -> const port::OverlayOpacity & {
         const size_t at = FeatureIndex("overlay_opacity");
         return port::OverlayOpacityOf(at < features.size() ? features[at] : 0);
+    };
+    auto overlaySize = [&] {
+        const size_t at = FeatureIndex("overlay_text");
+        return port::OverlaySizeOf(at < features.size() ? features[at] : 0);
     };
 
     std::string note;
@@ -4341,6 +4345,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        hud.Size(overlaySize());
         netScreen.Wait(hud, net.get(), netEnded, tick);
         hud.Changed();
         shown.assign(static_cast<size_t>(w) * h, 0xFF000000u);
@@ -4903,6 +4908,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        hud.Size(overlaySize());
         hud.Text(0.5f, 0.45f, 0, recomp::i18n::TrFormat("RESUMING IN {}", {std::to_string(left)}), 0xFFB469FFu); // (pink: red in the low byte)
         hud.Changed();
         hw.SetOverlay(hud);
@@ -5497,6 +5503,7 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
+                hud.Size(overlaySize());
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str());
                 hud.Changed();
                 hw.SetOverlay(hud);
@@ -6104,6 +6111,7 @@ int main(int argc, char **argv) {
             canvasSize(canvasW, canvasH);
             hud.Begin(canvasW, canvasH, menuTurnNow(), compactMenu());
             hud.Opacity(overlayOpacity());
+            hud.Size(overlaySize());
             if (paused) {
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str()); // (a frame on: which it is)
             } else if (noteFrames > 0) {
@@ -6158,7 +6166,7 @@ int main(int argc, char **argv) {
                 float y = 0.10f;
                 for (const Readout &r : ThisGame().readouts) {
                     if (const std::string value = r.value(*board); !value.empty()) {
-                        hud.Text(right ? 0.985f : 0.015f, y, right ? 1 : -1, std::string(r.name) + " " + value, 0xFFFFFFFFu);
+                        hud.Text(right ? 0.985f : 0.015f, y, right ? 1 : -1, std::string(r.name) + " " + value, 0xFFFFFFFFu, port::Hud::kReadout);
                         y += compactMenu() ? 0.06f : 0.045f; // (the large letters' rows: compactMenu)
                     }
                 }
@@ -6166,7 +6174,7 @@ int main(int argc, char **argv) {
             // (an alternative mode's readout: Dodge training's pattern and hits, over the boss's life bar, clear of the tools' notes)
             if (ThisGame().readout) {
                 if (const std::string words = ThisGame().readout(*board); !words.empty()) {
-                    hud.Text(0.5f, 0.036f, 0, words, 0xFFFFFFFFu);
+                    hud.Text(0.5f, 0.036f, 0, words, 0xFFFFFFFFu, port::Hud::kReadout);
                 }
             }
             // (hosting from the menu, the game the player's own meanwhile: the match's code to give; or why it stopped)
