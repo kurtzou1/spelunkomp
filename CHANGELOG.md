@@ -8,6 +8,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
   a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
+- **Overlay text** (Display): Small, Medium (the usual), Large or Extra large, for online play's names, chat and readings and the
+  FPS, speed and input lag readouts. They are larger than they were, each dot a whole pixel of the board's, with a dark outline,
+  so they read on a CRT too. A match's code is as large as fits.
 - Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
 
 ### Added
@@ -95,6 +98,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - `--features` on the command line refuses a value a feature does not have, and lists the ones it has. `start_stage=6` in Gun
   Frontier asked for a seventh stage (they count from 0: the sixth is 5) and stopped on a white screen. The menu was right.
+- **Muchi Muchi Pork and Deathsmiles on phones**: where the board slows down, some phones slowed down again on top of it,
+  unevenly and with the sound breaking up. These games make their zoomed pictures in the same few places of the video
+  memory, hundreds a frame, and the GPU waited for each before the next; now each has a place of its own. The board's
+  slowdown and the pictures are the same as before ([docs/NATIVE.md](docs/NATIVE.md)).
 - **Score by stage in SaiDaiOuJou, Mushihimesama Matsuri, Raiden II, Raiden DX and Twin Eagle II** counts a stage's
   results (items, hits, no miss, bombs, medals) in the stage they were made in: these games pay them after moving on to
   the next stage, and they were counted there. Best scores kept for a stage before this may be off by a bonus.

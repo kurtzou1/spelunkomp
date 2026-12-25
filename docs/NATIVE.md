@@ -14,10 +14,17 @@ A port whose game code still drives a register-level model of the board is mostl
     That is exact, keeps overlap and order, needs no reading of the target being drawn, and works on every SDL_GPU
     backend. A pass reads VRAM as it was before it, so a draw that reads what an earlier one wrote goes in a later
     pass: each draw takes the earliest pass that allows (`Gpu::Schedule`, by cells of 16 x 16), so a frame has as many
-    passes as its longest chain of such reads, not as many as the times the list turns to them (most games 1 or 2;
-    Muchi Muchi Pork's screen effects, up to about 100, from 149 in the list's order). A pass over a small area is
-    drawn into a texture of its own size and copied into VRAM: a phone's tile-based GPU goes over every tile of a
-    pass's target, and VRAM's 8192 x 4096 for each of Pork's passes held a Pixel 9 to 42-58 frames a second (now 60).
+    passes as its longest chain of such reads, not as many as the times the list turns to them (most games 1 or 2). A
+    pass over small areas is drawn into a texture of their size and copied into VRAM: a phone's tile-based GPU goes over
+    every tile of a pass's target, and VRAM's 8192 x 4096 for each of Muchi Muchi Pork's passes held a Pixel 9 to 42-58
+    frames a second (then 60).
+  - **Places apart.** Pork makes its zoomed pictures (and Deathsmiles those of its choice screens and scene changes) in
+    the same few places of VRAM, one after another: each waited for the place, not for anything drawn there. A draw that
+    covers all that is under it and would wait only for its place is given another, in rows under VRAM's own in the same
+    textures, and the draws after it read it there; what is still kept at the end of the list is copied to its place in
+    VRAM. In Pork's stage 1, 12,000 frames: 117 passes a frame on average before the slowdown and 171 in it (505 at most),
+    now 11 and 14 (102). A Mali-G925 phone fell to 31-51 frames a second there, waiting on the GPU, on top of the board's
+    own slowdown, which is the same as it was, frame for frame. `SPELUNK_GPU_NO_ROOM=1`: without it.
   - The screen is drawn straight from VRAM at the scroll position, turned and scaled by the shader.
   - Save states bring VRAM back from the GPU and send it again; run-ahead keeps the areas written in a second
     texture and copies them back.
