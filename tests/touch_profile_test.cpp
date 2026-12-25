@@ -357,9 +357,10 @@ int main() {
         // first; TURN, the big one up from BOMB and in, the other way's from then on, held or fired by turns; POWER
         // between, the two together a while from a tap ("Power 40"); BOMB the third
         {
+            bool play = true;
             auto pad = std::make_unique<TouchControls>("Shot left|Shot right|Bomb", "", "Lock", "Power 40", "", "Turn");
             pad->SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
-                          [] { return true; }});
+                          [&play] { return play; }});
             pad->AutoShot(true);
             pad->Follow(true);
             pad->Layout(1000, 500, {300, 0, 400, 500});
@@ -382,6 +383,21 @@ int main() {
             assert(pad->Read(false) == kRapid2Bit);
             tap(*pad, column, bigAt);
             assert((pad->Read(false) & ~(kRapidBit | kRapid2Bit)) == third);
+            // (left as it was over a hit; the next stage begun to the right again, and TURN nothing between the two)
+            for (int i = 0; i < 8; ++i) pad->Read(false);
+            tap(*pad, turnX, turnY);
+            assert(pad->Read(false) == kRapidBit);
+            play = false;
+            for (int i = 0; i < 60; ++i) pad->Read(false);
+            play = true;
+            for (int i = 0; i < 8; ++i) pad->Read(false);
+            assert(pad->Read(false) == kRapidBit);
+            play = false;
+            for (int i = 0; i < 200; ++i) pad->Read(false);
+            tap(*pad, turnX, turnY);
+            play = true;
+            for (int i = 0; i < 8; ++i) pad->Read(false);
+            assert(pad->Read(false) == kRapid2Bit);
         }
         const auto with = [&](const char *buttons, const char *hides, const char *top, const char *both, const char *bomb, const char *fires) {
             auto pad = std::make_unique<TouchControls>(buttons, hides, top, both, bomb, "", fires);
@@ -440,7 +456,7 @@ int main() {
             assert(pad->Read(false) == kRapidBit);
         }
         // The shot held, not by turns, and no top button ("Held", "None": V-Five), the second button the big one by its
-        // name; and with one that lets it go (Muchi Muchi Pork!'s Lard attack)
+        // name; and with one that lets it go ("Alone")
         {
             auto pad = with("Shot|Power up", "", "None", "", "Power up", "Held");
             for (int i = 0; i < 9; ++i) assert(pad->Read(false) == shot);
@@ -512,5 +528,52 @@ int main() {
         assert(!pad.TakePicture(renamed, w, h));
         pad.Relabel(1, nullptr);
         assert(pad.TakePicture(again, w, h) && again == own);
+    }
+    // What the game says of the top button (Ship::holding, Ship::charged)
+    {
+        bool form = false, charged = false;
+        const auto with = [&](const char *buttons, const char *top, const char *fires) {
+            auto pad = std::make_unique<TouchControls>(buttons, "", top, "", "", "", fires);
+            TouchControls::Ship ship{[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                                     [] { return true; }};
+            ship.holding = [&] { return form; };
+            ship.charged = [&] { return charged; };
+            pad->SetShip(ship);
+            pad->AutoShot(true);
+            pad->Follow(true);
+            pad->Layout(1000, 500, {300, 0, 400, 500});
+            pad->Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+            pad->Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+            for (int i = 0; i < 8; ++i) pad->Read(false);
+            return pad;
+        };
+        const auto top = [](TouchControls &pad) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, 72, 296);
+            pad.Scripted(SDL_EVENT_FINGER_UP, 72, 296);
+        };
+        // Another button held in the shot's place until the shot is chosen again (Muchi Muchi Pork!'s LARD, a form), or
+        // until what it brings, once there, is over: the shot from then on
+        auto pad = with("Shot|Lard attack|Bomb", "Switch Lard attack", "Held");
+        assert(pad->TopLabel() == "LARD" && pad->Read(false) == shot);
+        top(*pad);
+        for (int i = 0; i < 30; ++i) assert(pad->Read(false) == shot << 1); // (not there yet: held on)
+        assert(pad->TopLabel() == "SHOT");
+        top(*pad);
+        assert(pad->Read(false) == shot && pad->TopLabel() == "LARD");
+        top(*pad);
+        pad->Read(false);
+        form = true;
+        for (int i = 0; i < 300; ++i) assert(pad->Read(false) == shot << 1);
+        form = false;
+        pad->Read(false);
+        assert(pad->Read(false) == shot && pad->TopLabel() == "LARD");
+        // The shot held from a tap until the game has it charged, not for all the frames given
+        pad = with("Shot|Bomb", "Hold Charge 100", "");
+        top(*pad);
+        for (int i = 0; i < 40; ++i) assert(pad->Read(false) == shot);
+        charged = true;
+        assert(pad->Read(false) == kRapidBit);
+        charged = false;
+        for (int i = 0; i < 20; ++i) assert(pad->Read(false) == kRapidBit);
     }
 }

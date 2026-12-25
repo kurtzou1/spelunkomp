@@ -28,6 +28,7 @@ constexpr int kTurnOn = 4, kTurnOff = 3;
 // (touch_auto_shot_top's Alone: the shot let go that many frames before the button is pressed: Pink Sweets takes one
 // pressed up to three frames after the shot as pressed with it)
 constexpr int kAloneGap = 4;
+constexpr int kStageAway = 120; // no ship in play for more frames than this: another stage since, not a hit
 constexpr uint64_t kIdleMs = 5000; // no finger for this long: not drawn
 constexpr uint32_t kUp = 0x01, kDown = 0x02, kLeft = 0x04, kRight = 0x08; // (bindings.h's stick bits)
 
@@ -455,8 +456,10 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             // or nothing, the shot let go meanwhile, Pink Sweets' ROSE)
             const uint32_t big = m_bothBig ? both : !m_bombRest.empty() ? 0u : 1u << (kFirstButton + m_bomb);
             const std::string bigLabel = m_bothBig ? m_bothName : !m_bombRest.empty() ? m_bombRest : label(m_bomb);
-            // (the first button even where the shot is another: it chooses, before a game)
-            m_controls.push_back({column, first, button, 1u << kFirstButton, label(m_shotButton)});
+            // (the first button even where the shot is another: it chooses, before a game. Named the shot there, its own
+            // name or that of the button Auto shot fires: Suicide Club's third)
+            const bool shotFirst = !m_names.empty() && m_names[0] == "SHOT";
+            m_controls.push_back({column, first, button, 1u << kFirstButton, label(shotFirst ? 0 : m_shotButton)});
             if (between.size() == 1) {
                 between[0].x = column;
                 between[0].y = first + apart;
@@ -672,6 +675,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         }
         if (TopChooses() && hit == 0) {
             (m_top == Top::kSwitch ? m_switched : m_focused) ^= true;
+            m_holdingSeen = false;
             Changed();
             return true; // neither a held button nor a tap to stretch across frames
         }
@@ -685,7 +689,7 @@ bool TouchControls::Event(const SDL_Event &event) {
             m_castLeft = kCastGap + m_castPress;
         }
         if (m_autoShot && hit >= 0 && hit == m_turnControl) {
-            m_side ^= 1; // (TURN: the other way's shot fired, and held, from now)
+            m_side ^= m_playing ? 1 : 0; // (TURN: the other way's shot fired, and held, from now; nothing out of play)
             Changed();
             return true;
         }
@@ -731,6 +735,16 @@ bool TouchControls::Event(const SDL_Event &event) {
 }
 
 uint32_t TouchControls::Steer(bool menuOpen) {
+    return m_steered = SteerNow(menuOpen);
+}
+
+uint32_t TouchControls::SteerNow(bool menuOpen) {
+    if (!menuOpen && m_ship.busy && m_ship.busy()) {
+        // The game slowed down, its own frame taking two or more of the screen's: all as it was until it is done. The ship
+        // is seen where it is, and may be put, only between the game's frames
+        m_steering = "the game still at its frame";
+        return m_steered;
+    }
     const Finger *following = nullptr;
     for (const auto &[finger, held] : m_fingers) {
         following = held.control == kFollowing ? &held : following;
@@ -751,7 +765,20 @@ uint32_t TouchControls::Steer(bool menuOpen) {
     } else if (++m_playingFor >= (m_playing ? 12 : 4)) {
         m_playing = !m_playing;
         m_playingFor = 0;
+        if (m_playing && m_awayFor > kStageAway) {
+            m_side = m_turnName.empty() ? 0 : 1; // (a stage begins: the character faces the way it goes, not as TURN left it)
+        }
         Changed();
+    }
+    m_awayFor = m_playing ? 0 : m_awayFor + 1;
+    // (Ship::holding: what the second button brings ended by itself, the shot fired again)
+    if (m_switched && m_playing && m_ship.holding) {
+        const bool holding = m_ship.holding();
+        if (m_holdingSeen && !holding) {
+            m_switched = false;
+            Changed();
+        }
+        m_holdingSeen = holding;
     }
     // (Ship::firing: m_quiet)
     constexpr int kQuietFrames = 60, kBombFrames = 240;
@@ -792,6 +819,7 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         m_axis[0].anchor = m_axis[0].last = sx;
         m_axis[1].anchor = m_axis[1].last = sy;
         m_axis[0].push = m_axis[1].push = 0;
+        m_against = 0;
     }
     float moved[2];
     m_ship.fromWindow(fx - m_fingerX, fy - m_fingerY, moved[0], moved[1]);
@@ -802,20 +830,20 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         // Past an edge, or not where it was to be (the game moved it: lost, brought back), the finger is tied to it
         // again where it is, so that its way back moves the ship at once, as the stick's does at an edge
         constexpr float kLean = 0.5f; // (a move of less than this in a frame is put, the stick not pushed)
-        // In the game's slowdown its frame takes two or three of the screen's, and the ship moves, and is seen where it
-        // is, only as one runs. A frame in which it was put somewhere new, or pushed, and it has not moved at all was
-        // not the game's: it is not taken for the game moving it (the finger would be tied to it again, and its way
-        // lost), and nothing new is put (a game putting it by its own place, copied to the one seen as its frame runs,
-        // would have it put twice); the stick held as it was. A few such frames in a row (a game holding the ship
-        // still, not slowed down): as ever
+        // In the game's slowdown its frame takes two or more of the screen's, and one behind begins its next at once, before
+        // the screen's. The ship not come to where it was to be, but still where it was, or where it was put, a step short:
+        // the game has yet to take its step. It is not the game moving it (the finger would be tied to it again, and its way
+        // lost), and nothing is put in the middle of the game's frame: the stick held as it was, until it has. A few such
+        // frames in a row (a game holding the ship still, not slowed down): as ever
         constexpr int kLateMost = 4;
         char line[160];
-        if (m_put && m_late < kLateMost && now[0] == m_axis[0].last && now[1] == m_axis[1].last &&
-            (m_pushed[0] || m_pushed[1] || m_wrote[0] != now[0] || m_wrote[1] != now[1])) {
+        const auto at = [&](float x, float y) { return std::fabs(now[0] - x) < 1 / 64.0f && std::fabs(now[1] - y) < 1 / 64.0f; };
+        if (m_put && m_late < kLateMost && !at(m_putAt[0], m_putAt[1]) &&
+            (at(m_axis[0].last, m_axis[1].last) || at(m_wrote[0], m_wrote[1]))) {
             m_late++;
-            snprintf(line, sizeof line, "ship %.1f,%.1f late (the game's frame not run)", sx, sy);
+            snprintf(line, sizeof line, "ship %.1f,%.1f late (the game's step to come)", sx, sy);
             m_steering = line;
-            return (m_pushed[0] > 0 ? kRight : m_pushed[0] < 0 ? kLeft : 0) | (m_pushed[1] > 0 ? kDown : m_pushed[1] < 0 ? kUp : 0);
+            return m_steered;
         }
         m_late = 0;
         const bool acrossBefore = m_pushed[0] && m_pushed[1];
@@ -833,7 +861,9 @@ uint32_t TouchControls::Steer(bool menuOpen) {
                 m_went[a][acrossBefore] = went;
                 slack = std::max(slack, m_step[a][acrossBefore]);
             }
-            if (m_put && std::fabs(now[a] - m_putAt[a]) > slack) {
+            // (nor one held against the side, the view going on that way taking it back from there)
+            const float off = m_put ? std::fabs(now[a] - m_putAt[a]) : 0;
+            if (off > slack && !(a == m_ship.sides && m_against && off < 16.0f)) {
                 m_axis[a].anchor = now[a] - moved[a];
             }
             to[a] = m_axis[a].anchor + moved[a];
@@ -852,22 +882,33 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         for (int a = 0; a < 2; a++) {
             if (std::fabs(to[a] - wanted[a]) > 1 / 64.0f) {
                 m_axis[a].anchor = to[a] - moved[a]; // (past the edge: the finger's further way forgotten)
+                if (a == m_ship.sides) {
+                    m_against = wanted[a] > to[a] ? 1 : -1;
+                    m_edge = to[a];
+                }
+            } else if (a == m_ship.sides && std::fabs(to[a] - m_edge) > 1 / 64.0f) {
+                m_against = 0;
             }
             push[a] = to[a] - now[a] > kLean ? 1 : to[a] - now[a] < -kLean ? -1 : 0;
         }
+        // Held against the field's side, the stick still pushed that way, as a player's is: in a game whose field is wider
+        // than the picture the view goes on to the side only so
+        if (m_against && !push[m_ship.sides]) {
+            push[m_ship.sides] = m_against;
+        }
         const bool across = push[0] && push[1];
-        float at[2] = {to[0] - static_cast<float>(push[0]) * m_step[0][across], to[1] - static_cast<float>(push[1]) * m_step[1][across]};
+        float place[2] = {to[0] - static_cast<float>(push[0]) * m_step[0][across], to[1] - static_cast<float>(push[1]) * m_step[1][across]};
         const bool still = !push[0] && !push[1] && std::fabs(to[0] - now[0]) < 1 / 64.0f && std::fabs(to[1] - now[1]) < 1 / 64.0f;
         uint32_t bits = 0;
-        if (still || m_ship.moveTo(at[0], at[1], true)) {
+        if (still || m_ship.moveTo(place[0], place[1], true)) {
             m_put = true;
             for (int a = 0; a < 2; a++) {
                 m_putAt[a] = to[a];
-                m_wrote[a] = still ? now[a] : at[a];
+                m_wrote[a] = still ? now[a] : place[a];
                 m_pushed[a] = push[a];
             }
             bits = (push[0] > 0 ? kRight : push[0] < 0 ? kLeft : 0) | (push[1] > 0 ? kDown : push[1] < 0 ? kUp : 0);
-            snprintf(line, sizeof line, "ship %.1f,%.1f put %.1f,%.1f to %.1f,%.1f step %.2f,%.2f", sx, sy, at[0], at[1], to[0], to[1],
+            snprintf(line, sizeof line, "ship %.1f,%.1f put %.1f,%.1f to %.1f,%.1f step %.2f,%.2f", sx, sy, place[0], place[1], to[0], to[1],
                      m_step[0][across], m_step[1][across]);
         } else {
             m_tied = m_put = false;
@@ -933,6 +974,10 @@ uint32_t TouchControls::Read(bool menuOpen) {
     }
     m_lingering.erase(std::remove_if(m_lingering.begin(), m_lingering.end(), [](const auto &l) { return l.second <= 0; }), m_lingering.end());
     const uint32_t shot = 1u << kFirstButton, second = 1u << (kFirstButton + 1);
+    if (m_holdLeft > 0 && m_holdLeft + kLeast < m_holdFrames && !topHeld && m_ship.charged && m_ship.charged()) {
+        m_holdLeft = 0; // (the shot held is charged: let go)
+        Changed();
+    }
     // (the shot held alone from the top button, touch_auto_shot_top's Hold, and the first two pressed together from the
     // big button, touch_auto_shot_both: for a while from a tap, and as long as the finger stays)
     const bool holding = m_playing && !m_quiet && m_top == Top::kHold && (m_holdLeft > 0 || topHeld);
@@ -950,6 +995,9 @@ uint32_t TouchControls::Read(bool menuOpen) {
     const bool resting = m_playing && !m_quiet &&
                          (alone || m_restLeft > 0 || (m_top == Top::kRest && topHeld) || (!m_bombRest.empty() && bombHeld));
     m_rested = resting || holding;
+    if (m_holdLeft == 1 || m_restLeft == 1) {
+        Changed(); // (its button lit no more: Draw)
+    }
     m_holdLeft = std::max(0, m_holdLeft - 1);
     m_castLeft = std::max(0, m_castLeft - 1);
     m_restLeft = m_playing ? std::max(0, m_restLeft - 1) : 0;
@@ -977,7 +1025,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
         } else if (resting) {
             // (nothing fired)
         } else if (m_top == Top::kSwitch && m_switched) {
-            bits = (bits & ~second) | kRapid2Bit;
+            bits = (bits & ~second) | (m_fireHeld ? second : kRapid2Bit);
         } else {
             // (FOCUS's button held in place of the shot, or, where the shot is not the first button, as well)
             bits |= m_focused ? facing | (m_shotButton && m_focusButton != m_shotButton ? turns : 0u) : turns;
@@ -1057,6 +1105,13 @@ void TouchControls::Draw() {
             // (following the finger: a faint ring about it, nothing where the ship is)
             p.Disc(held.nowX * by, held.nowY * by, m_stickRadius * 0.3f * by, 2 * dot, 255, 255, 255, 0.3f);
         }
+    }
+    // (the button whose tap holds the shot, or lets it go, for a while: lit until it has, a charge seen to be on its way)
+    if (m_playing && !m_quiet && !m_controls.empty() && (m_top == Top::kHold ? m_holdLeft > 0 : m_top == Top::kRest && m_restLeft > 0)) {
+        down[0] = true;
+    }
+    if (m_playing && !m_quiet && m_bombControl >= 0 && !m_bombRest.empty() && m_restLeft > 0) {
+        down[static_cast<size_t>(m_bombControl)] = true;
     }
     if (!m_follow) {
         // The stick: its reach, and the knob where the finger holds it

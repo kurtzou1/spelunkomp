@@ -331,6 +331,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Byte(board, kPosition)) : -1; };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_pending); };
         g.shipAt = ShipAt;
         static const size_t continueAt = g.features.size();
         g.features.push_back({"final_stage_continue", spelunk::kModsPage, "Continue in the final stage",

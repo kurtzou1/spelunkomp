@@ -123,6 +123,10 @@ constexpr uint32_t kCamera = 0x1000, kCameraAcross = 0xC, kCameraAlong = 0x12, k
 constexpr uint32_t kFollowing = 0x20D984;
 constexpr uint32_t kCameraEdges[2] = {0x029B60, 0x029B64};
 constexpr int kPictureAcross = 0xE0;
+// How far the camera went across this frame, in whole pixels: in AX here, about to be kept at its +0x90 (EBP the camera).
+// Some of the backgrounds' own views (0x25D5A6, 0x25D5D8, 0x25D60A) and what is fixed to the picture are moved by it,
+// not by the camera's place: a camera moved without it leaves them behind, and beyond the map's side in the end
+constexpr uint32_t kCameraWent = 0x20DAB8;
 constexpr uint32_t kStickOffset = 0x3C;
 constexpr uint32_t kStickLeft = 4, kStickRight = 8;
 // The ship's control (its object's other routine, at +0xD8): 0x21021C while the player steers it (the stick read,
