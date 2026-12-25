@@ -70,6 +70,7 @@ Not done: turning the picture over (the cabinet switch for a table), and the ser
 - **Board settings:** the DIP switches, as MAME names them.
 - **Start at stage** (six): the word 0x107B24, put there as the take-off that begins every game ends (0x0145BA), with the
   least rank the game gives that stage. The take-off is the same for every stage.
+  7 there is the ending's: a game begun at it flies over what was left in the layers and stops on a white screen.
 - **Straight to the boss:** bit 1 of 0x107B3D, set as a boss comes on. The third stage's battleship is part of the ground
   and sets nothing: it is on from distance 0x14A0 (0x10AEDC). The last stage is a boss from its beginning.
 - **Out of harm:** what the hit test left on the ship is forgotten as the game goes to look at it, in the stages (0x01A884)

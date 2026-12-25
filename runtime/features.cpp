@@ -563,4 +563,17 @@ size_t FeatureIndex(const std::string &name) {
     return AllFeatures().size();
 }
 
+bool FeatureTakes(size_t at, int value) {
+    const recomp::FeatureInfo &feature = AllFeatures()[at];
+    const int count = static_cast<int>(feature.choices.size());
+    if (count == 0 || (value >= 0 && value < count)) {
+        return true;
+    }
+    fprintf(stderr, "%s has no value %d. It takes:\n", feature.name.c_str(), value);
+    for (int i = 0; i < count; i++) {
+        fprintf(stderr, "  %d  %s\n", i, feature.choices[static_cast<size_t>(i)].c_str());
+    }
+    return false;
+}
+
 } // namespace spelunk

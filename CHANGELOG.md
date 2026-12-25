@@ -93,6 +93,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `--features` on the command line refuses a value a feature does not have, and lists the ones it has. `start_stage=6` in Gun
+  Frontier asked for a seventh stage (they count from 0: the sixth is 5) and stopped on a white screen. The menu was right.
 - **Score by stage in SaiDaiOuJou, Mushihimesama Matsuri, Raiden II, Raiden DX and Twin Eagle II** counts a stage's
   results (items, hits, no miss, bombs, medals) in the stage they were made in: these games pay them after moving on to
   the next stage, and they were counted there. Best scores kept for a stage before this may be off by a bonus.

@@ -994,7 +994,9 @@ int main(int argc, char **argv) {
             if (const auto id = std::find(ids.begin(), ids.end(), text); !text.empty() && id != ids.end()) {
                 value = static_cast<int>(id - ids.begin());
             }
-            features[at] = value;
+            if (FeatureTakes(at, value)) { // (else said, and left as it was)
+                features[at] = value;
+            }
         }
         if (comma == std::string::npos) {
             break;
