@@ -97,6 +97,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Score by stage lost the stages before and kept no best** in the middle of a game, with Run-ahead on, in every game: a hit
+  shown a frame or two ahead and then not made took the score down, which was read as a new game. The gadget now reads
+  the game's own frames only.
 - `--features` on the command line refuses a value a feature does not have, and lists the ones it has. `start_stage=6` in Gun
   Frontier asked for a seventh stage (they count from 0: the sixth is 5) and stopped on a white screen. The menu was right.
 - **Muchi Muchi Pork and Deathsmiles on phones**: where the board slows down, some phones slowed down again on top of it,

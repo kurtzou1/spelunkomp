@@ -256,7 +256,8 @@ the frames shown, and the work each takes against the board's frame, recomp-comm
 score and the stage (Game::score, Game::stage), SCORE BY STAGE (the stage and the score now, the best total ever (PB),
 and the loop's stages: what each made, how a finished one stands against the best there before this game, and those to
 come in grey; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
-run put the lines back as they were then. A stage's bonus counts in that stage: most games pay it before their stage
+run put the lines back as they were then. The score is read after the game's own
+frame, not run-ahead's, whose score may yet not be made (`StageScores::Reading`). A stage's bonus counts in that stage: most games pay it before their stage
 number moves on, and `Game::stagePaying` says while the results are up in those that pay it after (Mushihimesama,
 Espgaluda II, Matsuri, SaiDaiOuJou, Raiden II and DX, Twin Eagle II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
 end with it, look at the picture, and leave the attract show running for a few minutes (its demonstration must give -1),
