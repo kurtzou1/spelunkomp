@@ -75,6 +75,8 @@ seibuv30 = { label = "Seibu V30", family = "seibu" }
 seibucop = { label = "Seibu COP", family = "seibu" }
 seibuspi = { label = "Seibu SPI", family = "seibu" }
 ssv = { label = "Seta SSV", family = "seta" }
+zn1 = { label = "Sony ZN-1", family = "sony-zn" }
+zn2 = { label = "Sony ZN-2", family = "sony-zn" }
 taitof2 = { label = "Taito F2", family = "taito" }
 
 [orientation]

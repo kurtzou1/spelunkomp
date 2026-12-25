@@ -6,6 +6,7 @@
 #pragma once
 
 #include "../recomp-common/menu_turn.h"
+#include "../recomp-common/overlay_text.h"
 #include "../recomp-common/text.h"
 
 #include <algorithm>
@@ -23,6 +24,12 @@ struct OverlayOpacity {
     uint8_t panel, ink;
 };
 constexpr OverlayOpacity kOverlayOpacity[] = {{112, 232}, {64, 190}, {220, 255}};
+// The Overlay text (the feature "overlay_text"), in the order of its choices
+inline recomp::overlay::Size OverlaySizeOf(int choice) {
+    using recomp::overlay::Size;
+    constexpr Size kSizes[] = {Size::Medium, Size::Large, Size::ExtraLarge, Size::Small};
+    return kSizes[std::clamp(choice, 0, 3)];
+}
 inline const OverlayOpacity &OverlayOpacityOf(int choice) {
     return kOverlayOpacity[std::clamp(choice, 0, 2)];
 }
@@ -134,15 +141,22 @@ public:
         m_line = words;
         m_showLine = true;
     }
+    // The Overlay text the frame's words are written in (a change draws them again)
+    void Size(recomp::overlay::Size size) {
+        m_size = size;
+    }
+    // How a line's words are sized (Text): as Overlay text has it; as large as fits (a match's code); or the letters a
+    // game's own readouts are in, whose rows are set for them
+    enum { kChosen, kLargest, kReadout };
     // Words anywhere (online play's names, ping, chat and notes): at x, y (fractions of the picture's width and height:
     // its left, middle or right at x as `align` is -1, 0 or 1; its top at y), in a colour (red in the low byte), on a
     // dark box
-    void Text(float x, float y, int align, const std::string &words, uint32_t colour = 0xFFFFFFFFu) {
+    void Text(float x, float y, int align, const std::string &words, uint32_t colour = 0xFFFFFFFFu, int size = kChosen) {
         if (words.empty()) {
             return;
         }
-        m_texts.push_back({x, y, align, words, colour});
-        m_words += "T:" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(align) + "," + std::to_string(colour) + ":" + words + "\n";
+        m_texts.push_back({x, y, align, words, colour, size});
+        m_words += "T:" + std::to_string(size) + "," + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(align) + "," + std::to_string(colour) + ":" + words + "\n";
     }
     // Something is written this frame
     bool Any() const {
@@ -151,10 +165,11 @@ public:
     // What is written differs from the frame before: the picture is drawn again (call once, after the frame's writing)
     bool Changed() {
         const bool sameOpacity = m_opacity.panel == m_drawnOpacity.panel && m_opacity.ink == m_drawnOpacity.ink;
-        if (m_words == m_wordsBefore && sameOpacity) {
+        if (m_words == m_wordsBefore && sameOpacity && m_size == m_drawnSize) {
             return false;
         }
         m_drawnOpacity = m_opacity;
+        m_drawnSize = m_size;
         std::fill(pixels.begin(), pixels.end(), 0u);
         if (m_words.empty()) {
             return true;
@@ -275,52 +290,55 @@ private:
                 static_cast<int>((lines - 1) * recomp::text::kLineHeight * dot + 8 * dot + 12), PlateAlpha(0xC0000000u, m_opacity));
             canvas.Text(x, y, dot, most, {255, 255, 255, 255}, m_note.c_str());
         }
-        for (const TextAt &t : m_texts) {
-            const float dot = Dot();
-            const float w = recomp::text::TextWidth(t.words.c_str(), dot);
-            float x = t.x * width - (t.align == 0 ? w / 2 : t.align > 0 ? w : 0);
-            x = std::max(8.0f, std::min(x, width - w - 8.0f));
-            const float y = std::max(6.0f, std::min(t.y * height, height - 8 * dot - 6.0f));
-            Box(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(w + 12), static_cast<int>(8 * dot + 10), PlateAlpha(0xA0000000u, m_opacity));
-            canvas.Text(x, y, dot, 0,
-                        {static_cast<uint8_t>(t.colour), static_cast<uint8_t>(t.colour >> 8), static_cast<uint8_t>(t.colour >> 16), 255},
-                        t.words.c_str());
+        // (in order, each clear of the bottom's readouts and of those before it: moved up in the lower half of the picture,
+        // down in the upper, where the size chosen makes them meet)
+        struct Room {
+            float x0, y0, x1, y1;
+        };
+        std::vector<Room> placed, taken; // (taken: those along the bottom, for the line below)
+        if (m_showInputs) {
+            taken.push_back({8, static_cast<float>(InputsTop(height)) - 6, static_cast<float>(14 + 7 * (kCell + kCellGap) + 10),
+                             static_cast<float>(height)});
         }
         if (m_showCorner) {
-            const float dot = Dot();
-            const float w = recomp::text::TextWidth(m_corner.c_str(), dot);
-            const float x = width - w - 14, y = height - 8 * dot - 14;
-            Box(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(w + 12), static_cast<int>(8 * dot + 10), PlateAlpha(0x90000000u, m_opacity));
-            canvas.Text(x, y, dot, 0, {255, 255, 255, 255}, m_corner.c_str());
+            const Letters l = LettersFor(m_corner, 0, width);
+            const float x = width - l.width - 14, y = height - l.height - 14;
+            Box(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(l.width + 12), static_cast<int>(l.height + 10), PlateAlpha(0x90000000u, m_opacity));
+            Put(canvas, l, x, y, {255, 255, 255, 255}, m_corner);
+            taken.push_back({x - 6, y - 5, static_cast<float>(width), static_cast<float>(height)});
+        }
+        placed = taken;
+        for (const TextAt &t : m_texts) {
+            const Letters l = LettersFor(t.words, t.size, width);
+            const float w = l.width, h = l.height;
+            float x = t.x * width - (t.align == 0 ? w / 2 : t.align > 0 ? w : 0);
+            x = std::max(8.0f, std::min(x, width - w - 8.0f));
+            float y = std::max(6.0f, std::min(t.y * height, height - h - 6.0f));
+            for (size_t tries = 0; tries <= placed.size(); tries++) {
+                const auto met = std::find_if(placed.begin(), placed.end(), [&](const Room &r) {
+                    return r.x0 < x + w + 6 && r.x1 > x - 6 && r.y0 < y + h + 5 && r.y1 > y - 5;
+                });
+                if (met == placed.end()) {
+                    break;
+                }
+                y = t.y > 0.6f ? met->y0 - h - 6 : met->y1 + 6;
+            }
+            const Room room{x - 6, y - 5, x + w + 6, y + h + 5};
+            placed.push_back(room);
+            if (t.y > 0.85f) {
+                taken.push_back({room.x0, room.y0, room.x1, static_cast<float>(height)});
+            }
+            Box(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(w + 12), static_cast<int>(h + 10), PlateAlpha(0xA0000000u, m_opacity));
+            Put(canvas, l, x, y, {static_cast<uint8_t>(t.colour), static_cast<uint8_t>(t.colour >> 8), static_cast<uint8_t>(t.colour >> 16), 255}, t.words);
         }
         if (m_showLine) {
             // (at the foot of the picture, on the corner's line, clear of the game's play; moved over in the room
             // between the input display and the corner, or above whichever of those, or words along the bottom, it
             // would cover)
-            const float dot = Dot();
-            const float w = recomp::text::TextWidth(m_line.c_str(), dot), h = 8 * dot + 10;
-            struct Room {
-                float x0, y0, x1, y1;
-            };
-            std::vector<Room> taken;
-            if (m_showInputs) {
-                taken.push_back({8, static_cast<float>(InputsTop(height)) - 6, static_cast<float>(14 + 7 * (kCell + kCellGap) + 10),
-                                 static_cast<float>(height)});
-            }
-            if (m_showCorner) {
-                const float cw = recomp::text::TextWidth(m_corner.c_str(), dot);
-                taken.push_back({width - cw - 20, height - 8 * dot - 19, static_cast<float>(width), static_cast<float>(height)});
-            }
-            for (const TextAt &t : m_texts) {
-                if (t.y > 0.85f) {
-                    const float tw = recomp::text::TextWidth(t.words.c_str(), dot);
-                    const float tx = std::max(8.0f, std::min(t.x * width - (t.align == 0 ? tw / 2 : t.align > 0 ? tw : 0), width - tw - 8.0f));
-                    const float ty = std::max(6.0f, std::min(t.y * height, height - 8 * dot - 6.0f));
-                    taken.push_back({tx - 6, ty - 5, tx + tw + 6, static_cast<float>(height)});
-                }
-            }
+            const Letters l = LettersFor(m_line, 0, width);
+            const float w = l.width, h = l.height + 10;
             // (the room on the line at y: from left to right, the boxes there; the line centred in it if it can be)
-            float y = height - 8 * dot - 14, x = (width - w) / 2;
+            float y = height - l.height - 14, x = (width - w) / 2;
             for (int tries = 0; tries < 4; tries++) {
                 float left = 8, right = static_cast<float>(width) - 8, top = y - 5;
                 bool clear = true;
@@ -353,7 +371,7 @@ private:
                 x = (width - w) / 2;
             }
             Box(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(w + 12), static_cast<int>(h), PlateAlpha(0x90000000u, m_opacity));
-            canvas.Text(x, y, dot, 0, {255, 255, 255, 255}, m_line.c_str());
+            Put(canvas, l, x, y, {255, 255, 255, 255}, m_line);
         }
         if (m_showInputs) {
             // (the stick as a 3 x 3 grid with the way it leans lit, then the four buttons)
@@ -394,11 +412,40 @@ private:
         int align;
         std::string words;
         uint32_t colour;
+        int size;
     };
     std::vector<TextAt> m_texts;
     std::string m_words, m_wordsBefore, m_note;
     bool m_large = false;
     OverlayOpacity m_opacity = kOverlayOpacity[0], m_drawnOpacity = kOverlayOpacity[0];
+    recomp::overlay::Size m_size = recomp::overlay::Size::Medium, m_drawnSize = recomp::overlay::Size::Medium;
+    // A line's letters: recomp-common's overlay_text.h's, a dot of theirs a whole pixel of the board's (kScale), in the size
+    // asked for or the largest under it that fits the picture; smaller dots only where the smallest is too wide
+    struct Letters {
+        bool plain; // (kReadout: the menu's font, Dot() a dot)
+        recomp::overlay::Size size;
+        int dot;
+        float width, height;
+    };
+    Letters LettersFor(const std::string &words, int kind, int across) const {
+        namespace overlay = recomp::overlay;
+        if (kind == kReadout) {
+            return {true, overlay::Size::Small, 0, recomp::text::TextWidth(words.c_str(), Dot()), 8 * Dot()};
+        }
+        int dot = kScale;
+        const overlay::Size size = overlay::Fitting(words, kind == kLargest ? overlay::Size::ExtraLarge : m_size, (across - 16) / dot);
+        while (dot > 1 && overlay::Width(words, size) * dot > across - 16) {
+            dot--;
+        }
+        return {false, size, dot, static_cast<float>(overlay::Width(words, size) * dot), static_cast<float>(overlay::LineHeight(size) * dot)};
+    }
+    void Put(const recomp::text::Canvas &canvas, const Letters &l, float x, float y, recomp::text::Color colour, const std::string &words) const {
+        if (l.plain) {
+            canvas.Text(x, y, Dot(), 0, colour, words.c_str());
+        } else {
+            recomp::overlay::Draw(canvas, x, y, l.size, colour, words, l.dot);
+        }
+    }
     float Dot() const {
         return m_large ? static_cast<float>(kScale) : 2.0f;
     }
