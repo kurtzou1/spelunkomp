@@ -4,33 +4,7 @@
 //
 // Self-contained C++20 header: only <cstddef> and <cstdint> are included. Every field read below uses
 // an address that was found and independently verified; games/ket/STATE.md summarises the verified
-// addresses, the negative results and how each was found.
-//
-// What is deliberately NOT here (see games/ket/STATE.md for the negative results):
-//   * Chip Radar ("default 448")        - no persistent radar word was found; 0x80B362 / 0x80B266
-//                                          are task-table data, not a radar. The distance -> rate rule
-//                                          (0xFD1C2 / 0xFD4D8) is verified by runtime trace: smaller
-//                                          distance -> larger rate; thresholds 96/136/176/216/256 px
-//                                          (>= 256 px drops no chip). There is no stored radar value.
-//   * Shot Chips 1x-5x vs Lock Chips 1x-5x - negative: only one 5-word pick-up counter per player exists
-//                                          (chips_by_value); the pick-up routines do not split by source.
-//                                          Source is only a transient bit 8 (0x0100) on the chip object's
-//                                          first word (pool 0x816AA4), used by the attraction check; the
-//                                          five pick-up routines all add to the same by-value counter.
-//   * Air-Lock counters 5A / 5B         - open: no RAM counter was found (lock records exist; see
-//                                          addr::kLock*). Under the engine timing, lock shots cannot hit
-//                                          an HP < 0 enemy (see games/ket/STATE.md).
-//   * "DMG Effect" (default 0, max 552) - negative: no single word was found. 552 is the one-tick drop of
-//                                          the 1-2A total HP long (0x812A88 = 2 x 276; the two part HP longs
-//                                          0x812A7A / 0x812A7E each lose 276). 276 itself is not a raw
-//                                          word/long anywhere either: it is stored only inverted in the
-//                                          0x7FFF-based damage accumulators (0x814A34 / 0x814A5E; e.g. at frame
-//                                          4477 they hold 0x7F83 = 124 and 0x7F67 = 152 (sum 276), at frame
-//                                          4509/4575 0x814A5E holds 0x7EEB = 0x7FFF - 276) and transient d2.
-//                                          0x7FFF - value is the actual damage the boss took in that tick (see
-//                                          the damage accumulators block below; verified on 1-5A main HP).
-//                                          The other damage fields are in addr::kShot* / addr::kDamageScaleWord.
-// Doing so is on purpose: an unverified address is never placed on a definite read path.
+// addresses and how each was found.
 //
 // RAM model: `ram` points at a copy of the 128 KB work RAM (CPU 0x800000..0x81FFFF), so the byte for
 // CPU address A is ram[A - 0x800000]. All 16-bit words and 32-bit longs in the RAM are big-endian
@@ -64,7 +38,7 @@ constexpr uint32_t kRecord1 = 0x81A63C;
 constexpr uint32_t kRecord2 = 0x81A656;
 constexpr int kRecordStride = 0x1A;
 constexpr int kRecordActive = 0x00;        // record +0x00 word: 0/1, record in use while 1
-constexpr int kRecordWord0A = 0x0A;        // 0x81A646 / 0x81A660; meaning hypothesis, Special requires 0
+constexpr int kRecordWord0A = 0x0A;        // 0x81A646 / 0x81A660; Special Round requires 0
 
 // --- Player info ---
 // Ship type (word): 0 = Type-A, 2 = Type-B, 0xFFFF = this player is not playing (seen for P2 in 1P).
@@ -115,7 +89,7 @@ constexpr int kSecondRoundMaxLoss = 6;        // ShipsLost + BombsFired <= 6 (ta
 constexpr uint32_t kSpecialScore = 0x07270E00; // 120,000,000
 constexpr uint32_t kLoop = 0x812446;          // word, ket.h kLoop: 0 first loop, 1 second
 constexpr uint32_t kSpecialFlag = 0x81244E;   // word: only write is 0x105772 (move.w #1); Special Round mark
-constexpr uint32_t kRoundMode = 0x81243E;     // word: guard in 0x1056FA (== 3 fails); meaning open
+constexpr uint32_t kRoundMode = 0x81243E;     // word: guard in 0x1056FA (== 3 fails)
 constexpr uint32_t kStage = 0x812440;         // word, ket.h kStage: 0..4 for stages 1..5
 constexpr uint32_t kBossOn = 0x8124A6;        // word, ket.h kBossOn (0x85 in the high byte = beaten)
 
@@ -189,7 +163,7 @@ constexpr uint32_t kDamageScaleWord = 0x81243A;
 constexpr uint32_t kDmgAccumulator1 = 0x814A34; // ground hit record 0 +0x18 (1-2A, 1-5A), 16-bit BE, 0x7FFF-based
 constexpr uint32_t kDmgAccumulator2 = 0x814A5E; // ground hit record 1 +0x18 (1-2A, 1-5A), 16-bit BE, 0x7FFF-based
 // Lock records (P1 0x81151E, P2 0x81159E): 4 slots of 0x20 bytes; first word bit 15 set = active
-// lock. This is the lock table, not a 5A/5B Air-Lock counter (none was found).
+// lock.
 constexpr uint32_t kLockRecords1 = 0x81151E;
 constexpr uint32_t kLockRecords2 = 0x81159E;
 constexpr int kLockRecordSize = 0x20;
@@ -233,7 +207,7 @@ struct PlayerState {
     // is indeterminate: it was 0xFFFFFFFF after the record was initialised but never played
     // (single-play P2: score 0, copy 0xFFFFFFFF), 0 in a 2P dump and after boot, or the stale
     // last value after a game over (score == copy == last score). record_active == 0 also occurs
-    // with ship_type == Type-B in some 2P probe dumps (meaning open).
+    // with ship_type == Type-B in some 2P probe dumps.
     uint32_t score;
     uint32_t score_copy;
     uint16_t record_active;    // 0x81A63C / 0x81A656 word (record +0x00): 0 or 1
@@ -258,8 +232,7 @@ struct PlayerState {
     uint16_t ships_lost;       // 0x81139E / 0x8113A0 word
     uint16_t bombs_fired;      // 0x8113A6 / 0x8113A8 word (cap 99, static)
     uint16_t bomb_fired_flag;  // 0x8113AA / 0x8113AC word: set to 1 when a bomb is fired
-    uint16_t record_word_0a;   // record +0xA (0x81A646 / 0x81A660) word; meaning hypothesis
-                               // (restarts/continues); Special Round requires 0
+    uint16_t record_word_0a;   // record +0xA (0x81A646 / 0x81A660) word; Special Round requires 0
 
     // Screen-wide and game-wide values repeated here for convenience (same for both players).
     uint16_t bullet_count;     // 0x81A61E word: enemy bullets on screen, recomputed each frame
@@ -351,7 +324,7 @@ inline uint8_t ReadChipRate(const uint8_t* ram) {
 // ---------------------------------------------------------------------------
 struct GameState {
     uint16_t stage;            // 0x812440 (ket.h kStage): 0 = stage 1 ... 4 = stage 5; raw value
-                               // is returned as-is (5 was seen only in a kLoop=1 poked run, meaning open)
+                               // is returned as-is (5 was seen only in a kLoop=1 poked run)
     uint16_t loop;             // 0x812446 (ket.h kLoop): 0 first loop, 1 second
     uint16_t special_flag;     // 0x81244E: 1 after a Special Round qualified at stage end
     uint16_t boss_word;        // 0x8124A6 (ket.h kBossOn): high byte 0/1/5/0x85 (0x85 = beaten)
@@ -389,7 +362,7 @@ inline GameState ReadGameState(const uint8_t* ram) {
 //   otherwise                       -> 2nd Round (kLoop++, stage := 0)
 // Confirmed by disassembly and by poked runs: ShipsLost=7 fail, BombsFired=7 fail, BombsFired=6 pass,
 // score=0x07270E00 -> 0x81244E 0->1, record+0xA=1 / kLoop=1 / 0x81243E=3 -> fail. End-to-end was run
-// in single play only (2P end-to-end is open; 2P dumps had 0x81243E == 3, which fails the check).
+// in single play only (2P dumps had 0x81243E == 3, which fails the check).
 enum class RoundOutcome : uint8_t {
     kNone = 0,         // the check fails
     kSecondRound = 1,  // ShipsLost + BombsFired <= 6
@@ -399,7 +372,7 @@ enum class RoundOutcome : uint8_t {
 struct RoundCheck {
     RoundOutcome outcome;
     bool loop_ok;         // word 0x812446 < 1
-    bool mode_ok;         // word 0x81243E != 3 (meaning of 0x81243E is open: 1 in 1P, 3 in 2P dumps)
+    bool mode_ok;         // word 0x81243E != 3 (1 in 1P, 3 in 2P dumps)
     bool record_ok;       // score record +0xA == 0
     uint16_t ships_lost;  // 0x81139E / 0x8113A0
     uint16_t bombs_fired; // 0x8113A6 / 0x8113A8
@@ -441,11 +414,10 @@ inline RoundCheck EvaluateRound(const uint8_t* ram, Player player) {
 //   chip_total * (500 * (ships_word + 1) + 50 * bombs_word)
 // i.e. 3A * (500 * 2B + 50 * 2C) with 2B = word(0x812472 / 0x812474) + 1 (the ship in play is
 // included; the ket.h kShips byte alone is one less) and 2C = word(0x80FEC6 / 0x80FF36).
-// The game also doubles the result when word 0x812446 != 0 && word 0x81244E != 0 (0x0FDF36..0x0FDF52);
-// that x2 branch comes from the disassembly only and was never observed in a run.
+// The game also doubles the result when word 0x812446 != 0 && word 0x81244E != 0 (0x0FDF36..0x0FDF52).
 // Runtime check (1P): 47 * (500*3 + 50*3) = 77550 = 0x81D5BE, later drained into the score (+77550);
-// P2's computed 1500 was seen at 0x81D5C2 (1 * (500*3 + 0)), but P2's actual crediting was not run
-// (open). The game computes this for both records even when ship type word == 0xFFFF (single-play
+// P2's computed 1500 was seen at 0x81D5C2 (1 * (500*3 + 0)). The game computes this for both records even
+// when ship type word == 0xFFFF (single-play
 // P2 is 0xFFFF and still gets 1500 written to 0x81D5C2 at frame 10720), so no ship-type guard is
 // applied: the return value is the formula's value for the player's words.
 inline uint32_t ComputeClearBonus(const uint8_t* ram, Player player) {

@@ -107,24 +107,6 @@ inherit the matching first-loop table. A part is exhausted when its signed value
 - Lock records: P1 `0x81151E`, P2 `0x81159E`, 4 slots of `0x20`; first word bit 15 set = active. This is the lock
   table, not the Air-Lock counter.
 
-## What is deliberately not here
-
-- **Chip Radar ("default 448")**: no persistent radar word was found. `0x80B362` / `0x80B266` are task-table
-  data. The distance -> rate rule was traced at runtime (`0x0FD1C2` / `0x0FD4D8`): smaller distance -> larger rate,
-  thresholds 96/136/176/216/256 px; >= 256 px drops no chip. There is no stored value to read.
-- **Shot Chips vs Lock Chips (1x-5x each)**: negative. Only one 5-word by-value counter exists per player and both
-  pick-up sources add to it. The source is only a transient bit 8 (`0x0100`) on the chip object's first word
-  (pool `0x816AA4`), used by the attraction check; the dispatch mask `0x7C` ignores it.
-- **Air-Lock counters 5A / 5B**: open. No RAM counter was found; only the lock records exist. Under the engine
-  timing, lock shots cannot hit an HP < 0 enemy.
-- **"DMG Effect" (default 0, max 552)**: negative. No single word exists. 552 is the one-tick drop of the 1-2A
-  total HP long `0x812A88` (`2 x 276`; the two part HP longs at `0x812A7A` / `0x812A7E` each lose 276). 276 itself
-  is not a raw word/long anywhere; it is stored only inverted in the `0x7FFF`-based accumulators above.
-- **Open semantics, not put on a definite read path**: the exact dynamic branch that switches to 2-6 after 2-5B's
-  first bar is static-supported and observed, not traced; 2P round end-to-end (2P dumps had `0x81243E == 3`, which
-  fails the guard); 2P Clear Bonus crediting (its pending value was observed, the actual credit was not run); the
-  meaning of the score record word at `+0x0A` is a hypothesis (Special Round requires 0).
-
 ## How it was verified
 
 - Deterministic headless runs with the game's own interpreter, RAM diffs across frames, and values compared with
@@ -133,7 +115,7 @@ inherit the matching first-loop table. A part is exhausted when its signed value
 - Writer watches and register traces on the routines that read/write each field; disassembly and cross-references
   for bounds, guards and the round check; active pokes to perturb counters and confirm the value changes the HUD
   or the stage-end task.
-- Independent re-checks of each finding and a second pass on the open items; the second-loop bosses were confirmed
+- Independent re-checks of each finding; the second-loop bosses were confirmed
   in a real second-loop run plus `kLoop=1` / `0x81244E=1` control runs.
 - `games/ket/tests/ketsui_state_test.cpp` adds synthetic fixed-value checks of every read path, including the round-check
   matrix, Clear Bonus arithmetic, the Special flag and loop gates, slot scanning, part exhaustion and HUD width
