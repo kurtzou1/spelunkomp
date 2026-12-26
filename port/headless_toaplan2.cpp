@@ -15,6 +15,8 @@
 //   --hash-log FILE   --frame-log FILE   --spin ADDRESS   --record-entries FILE   --wav FILE
 //   --z80 interpreter|native   --record-z80-entries FILE   --save-state FRAME:file   --load-state file
 //   SPELUNK_WATCH=lo-hi   SPELUNK_TRACE_AT=ADDRESS,...   SPELUNK_FRAME_DUMP=FILE[:DIV]
+//   SPELUNK_GP9001_SPRITE_CLOCKS=N   (an unsigned 32-bit decimal or 0x hex sprite clock budget in place of 432 * 262;
+//   also turns on the per-frame counts)   SPELUNK_GP9001_SPRITE_STATS=1   (the counts with the default budget)
 #include "../machine/read_file.h"
 #include "../machine/toaplan2.h"
 #include "../runtime/game.h"
@@ -183,11 +185,59 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
+    bool spriteStats = false;
     auto board = std::make_unique<Toaplan2>();
+    if (const char *clocks = getenv("SPELUNK_GP9001_SPRITE_CLOCKS")) {
+        const std::string text = clocks;
+        bool ok = !text.empty();
+        size_t i = 0;
+        uint32_t base = 10;
+        if (ok && text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
+            base = 16;
+            i = 2;
+        }
+        uint64_t value = 0;
+        for (; ok && i < text.size(); i++) {
+            const char c = text[i];
+            uint32_t digit;
+            if (c >= '0' && c <= '9') {
+                digit = static_cast<uint32_t>(c - '0');
+            } else if (base == 16 && c >= 'a' && c <= 'f') {
+                digit = static_cast<uint32_t>(c - 'a' + 10);
+            } else if (base == 16 && c >= 'A' && c <= 'F') {
+                digit = static_cast<uint32_t>(c - 'A' + 10);
+            } else {
+                ok = false;
+                break;
+            }
+            if (value > (0xFFFFFFFFull - digit) / base) {
+                ok = false;
+                break;
+            }
+            value = value * base + digit;
+        }
+        if (!ok || i != text.size()) {
+            fprintf(stderr, "SPELUNK_GP9001_SPRITE_CLOCKS=%s: not an unsigned 32-bit decimal or 0x hex number\n", clocks);
+            return 2;
+        }
+        const uint32_t budget = static_cast<uint32_t>(value);
+        board->video.SetSpriteClockBudget(budget);
+        board->video2.SetSpriteClockBudget(budget);
+        spriteStats = true;
+    }
+    if (const char *stats = getenv("SPELUNK_GP9001_SPRITE_STATS")) {
+        if (std::string(stats) == "1") {
+            spriteStats = true;
+        }
+    }
     if (!LoadSet(romFolder, config, *board, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
+    // (Batsugun's board and Dogyuun's have a second GP9001, mixed with the first)
+    const std::string boardName = !board->boardName.empty() ? board->boardName
+                                : config.count("board") ? config.at("board") : std::string();
+    const bool twoChips = boardName == "batsugun" || boardName == "dogyuun";
     if (!programPath.empty()) {
         if (FILE *f = fopen(programPath.c_str(), "wb")) {
             fwrite(board->program.data(), 1, board->program.size(), f);
@@ -423,6 +473,20 @@ int main(int argc, char **argv) {
         }
         board->RunFrame();
         const uint64_t done = board->frame;
+        if (spriteStats) {
+            auto printChip = [&](const Gp9001 &chip, const char *second) {
+                fprintf(stderr,
+                        "frame %llu%s sprites %u truncated %u not_started %u pieces_dropped %u sprite_clocks %u/%u\n",
+                        static_cast<unsigned long long>(done), second, static_cast<unsigned>(chip.spritesDrawn),
+                        static_cast<unsigned>(chip.spritesTruncated), static_cast<unsigned>(chip.spritesNotStarted),
+                        static_cast<unsigned>(chip.spritePiecesDropped), static_cast<unsigned>(chip.spriteClocksUsed),
+                        static_cast<unsigned>(chip.SpriteClockBudget()));
+            };
+            printChip(board->video, "");
+            if (twoChips) {
+                printChip(board->video2, " chip2");
+            }
+        }
         if (withGame && ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
         }

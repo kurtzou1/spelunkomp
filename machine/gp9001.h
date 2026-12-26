@@ -92,8 +92,20 @@ struct Gp9001 {
     void DrawPens(uint16_t *pens, SceneTap *tap = nullptr, int base = 0, int step = 1, int16_t *front = nullptr) const;
     // Palette entries made colours, through a palette of 2,048 words (bit 11 set: in shades of `tint`, if not 0)
     static void Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint = 0);
-    // (for the tools: how many sprites the last picture had)
-    mutable uint32_t spritesDrawn = 0;
+    // The chip's time for the sprites in a frame, in its own cycles (MAME's guess: the whole screen's, 432 x 262; 8 for
+    // each list entry, 32 for each 8 x 8 piece of one)
+    static constexpr uint32_t kDefaultSpriteClockBudget = 432 * 262;
+    // A display option, not the board's (not kept, not in the state or its hash): an override of the sprites' clock
+    // budget. 0 draws no sprites
+    void SetSpriteClockBudget(uint32_t clocks);
+    uint32_t SpriteClockBudget() const;
+    void ResetSpriteClockBudget();
+    // (for the tools: how many sprites the last picture had, and what the budget cut)
+    mutable uint32_t spritesDrawn = 0;        // (entries that began, whether or not cut short)
+    mutable uint32_t spritesTruncated = 0;    // (started sprites cut short by the budget)
+    mutable uint32_t spritesNotStarted = 0;   // (enabled entries never reached)
+    mutable uint32_t spritePiecesDropped = 0; // (8 x 8 pieces of started sprites left undrawn)
+    mutable uint32_t spriteClocksUsed = 0;    // (clocks the last DrawPens charged, never over the budget)
 
     // Whether the game has written to the sprite list since this was last asked
     uint32_t spriteWrites = 0;
@@ -104,6 +116,7 @@ private:
     // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
     // the scene export's code)
     template <bool kSplit> void ComposePens(uint16_t *pens, SceneTap *tap, int base, int step, int16_t *front) const;
+    uint32_t m_spriteClockBudget = kDefaultSpriteClockBudget;
     void ScrollWrite(uint16_t value, uint16_t mask);
 };
 
