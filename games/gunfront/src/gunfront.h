@@ -49,6 +49,25 @@ constexpr uint32_t kShips = kPlayer1 + 4, kBombs = kPlayer1 + 0x25, kScore = kPl
 // the last one, the duel, which has its own way of taking hits
 constexpr uint32_t kShipHitTaken = 0x01A884, kDuelHitTaken = 0x01B60A;
 
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt; found 2026-12-23 in the players' task, 01A74C) ---
+// Each frame, for a player whose ship is flown: its place kept within the edges (whole pixels: kUpEdges up the picture,
+// kAcrossEdges across the stage, and kSeenEdges across from the view), a direction it is at the edge of let go, then the
+// step the stick gives added (kStepsTaken: the stick is in D0, a bit 0 while pushed: 0 up the picture, 1 down it, 2 to
+// the least across, 3 to the most; kSteps has a pair of 16.16 numbers, up and across, for each from kStepsFrom on). The
+// ship is then drawn from the view. The last stage's duel has the same in its own code (kDuelStepsTaken, with a table of
+// its own that says the same), the stick not taken while kDuelStickOff is not 0
+constexpr uint32_t kStepsTaken = 0x01A93C, kDuelStepsTaken = 0x01B6EA, kSteps = 0x01AF6E;
+constexpr int kStepsFrom = 5, kStepsTo = 15;
+constexpr int kUpEdges[2] = {0x20, 0x100}, kAcrossEdges[2] = {0x10, 0x130}, kSeenEdges[2] = {0x10, 0xD0};
+constexpr uint32_t kDuelStickOff = 0x107C7A;
+constexpr uint32_t kUpOffset = 0x08, kAcrossOffset = 0x0C;
+// After the ships, the view follows them across (01A800, the duel's 01B9B0): a third of the way they went, a pixel a frame
+// at most, the rest kept for the frames after. Where it has moved (kViewMoved, the duel's kDuelViewMoved), kViewDrawn
+// still has the view this frame was drawn from, less than 0 (a word)
+constexpr uint32_t kViewMoved = 0x01A850, kDuelViewMoved = 0x01BA02, kViewDrawn = 0x107C62;
+// (a player's record, +6: above this the ship lost is still blowing up)
+constexpr int kBlowingUp = 0xB4;
+
 // The hit test (01CBFA, every frame): records of 10 bytes, its first word above 0 while it counts; its place up the
 // picture (+8) and across the stage (+A), and how far it reaches each way (+C, +E), whole pixels. A ship is its
 // place alone (01CE34); shots and enemies touch where their reaches meet (01CD80)

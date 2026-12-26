@@ -501,7 +501,7 @@ void Toaplan2::Redraw() {
         BatsugunDraw();
         return;
     }
-    video.Draw(m_picture.data());
+    video.Draw(m_picture.data(), tap);
 }
 
 void Toaplan2::KeepNow(bool exact, int which) {

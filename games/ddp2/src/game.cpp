@@ -284,6 +284,7 @@ const Game &ThisGame() {
             }
         }
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_to); ar.Pod(g_askedIn); };
         g.shipAt = ShipAt;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {

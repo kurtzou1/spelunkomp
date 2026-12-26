@@ -165,6 +165,8 @@ struct Hw {
         maxSprites = std::max(maxSprites, gpu.spritesDrawn);
     }
 
+    void WantScene(bool) {} // (the scene export's clips: this board takes apart any frame it has shown)
+
     // ---- The scene export (port/scene.h): the frame on show taken apart, from what it was drawn from ----
     // Back to front, as the chips put them: for each priority from 0, the sprites of that priority (a sprite goes below
     // the tiles of its own), then each tile layer's tiles of that priority, the layers in the order they rank in

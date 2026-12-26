@@ -290,7 +290,7 @@ public:
         }
         hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr(net->waiting) + kDots[(tick / 30) % 4]);
         if (!net->code.empty()) {
-            hud.Text(0.5f, 0.48f, 0, recomp::i18n::TrFormat("MATCH CODE {}", {net->code}), 0xFF78E660u);
+            hud.Text(0.5f, 0.48f, 0, recomp::i18n::TrFormat("MATCH CODE {}", {net->code}), 0xFF78E660u, Hud::kLargest);
             if (net->Listed()) {
                 hud.Text(0.5f, 0.54f, 0, recomp::i18n::Tr("IN THE LOBBY"));
             }

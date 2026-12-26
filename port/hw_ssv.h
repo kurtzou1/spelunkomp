@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -145,9 +146,32 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). The chip has no
+    // layers but a list, drawn in its order: the tile rows under it all, then each run of the list's entries of one
+    // kind (rows of one tile layer's scroll set, or sprites)
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [&, rows = 0, sprites = 0](int n) mutable {
+                const int kind = board->SplitKinds()[static_cast<size_t>(n)];
+                if (kind == Ssv::kSplitBack) {
+                    return SplitLayer{"background", "scroll", 16, ""};
+                }
+                if (kind == Ssv::kSplitSprites) {
+                    return SplitLayer{"sprites-" + std::to_string(++sprites), "objects", 16, ""};
+                }
+                return SplitLayer{"rows-" + std::to_string(++rows), "scroll", 16, "\"scroll\": " + std::to_string(kind)};
+            },
+            [](uint32_t c) { return c; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -315,6 +339,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;

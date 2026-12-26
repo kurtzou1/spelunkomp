@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // The score table of a game that forgets it at power off (Cave's 68000 boards: the 93C46 holds the settings alone, the
-// ranking is in work RAM; Cave's PGM games: the RAM has a battery, but they make the ranking anew at every power on):
+// ranking is in work RAM; Cave's PGM games: the RAM has a battery, but they make the ranking anew at every power on; Seibu's V30 boards, which keep nothing):
 // kept in the saves folder (scores.bin) and put back once the game has made its own. game.cfg says where it is, in the
 // 68000's addresses (hex, each range up to its end, not with it):
 //

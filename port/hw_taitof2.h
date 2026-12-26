@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -145,9 +146,29 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front as
+    // the priority chip ranks them: the text, the two tile layers, and the sprites of each of their four groups
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                const int rank = n / 8, which = n % 8;
+                const std::string extra = "\"rank\": " + std::to_string(rank);
+                if (which < 4) {
+                    return SplitLayer{"sprites-p" + std::to_string(which), "objects", 16, extra};
+                }
+                return SplitLayer{which == 4 ? std::string("text") : "layer" + std::to_string(which - 4), "scroll", 8, extra};
+            },
+            [](uint32_t c) { return c; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -315,6 +336,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;

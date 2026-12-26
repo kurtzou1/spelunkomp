@@ -137,15 +137,28 @@ void Toaplan2::BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask) {
 void Toaplan2::BatsugunDraw() {
     static thread_local std::vector<uint16_t> first, second;
     first.resize(Gp9001::kWidth * Gp9001::kHeight);
+    if (tap) {
+        // (the scene export's: each chip's layers by their own numbers, the colours from the first chip's palette)
+        tap->Begin(Gp9001::kWidth, Gp9001::kHeight);
+        tap->palette = video.palette;
+    }
     if (m_vfive) {
         // (V-Five's board: the one chip)
-        video.DrawPens(first.data());
+        video.DrawPens(first.data(), tap);
         Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
         return;
     }
     second.resize(first.size());
-    video.DrawPens(first.data());
-    video2.DrawPens(second.data());
+    // (the numbers: Dogyuun's first chip all above its second; Batsugun's two in turns at each priority, and which one
+    // is seen said at each pixel, as the mixing below has it)
+    const int step = m_dogyuun ? 1 : 2, base = m_dogyuun ? 64 : 1;
+    static thread_local std::vector<int16_t> frontFirst, frontSecond;
+    if (tap) {
+        frontFirst.assign(first.size(), -1);
+        frontSecond.assign(first.size(), -1);
+    }
+    video.DrawPens(first.data(), tap, base, step, tap ? frontFirst.data() : nullptr);
+    video2.DrawPens(second.data(), tap, 0, step, tap ? frontSecond.data() : nullptr);
     if (m_dogyuun) {
         // (Dogyuun's board: the first chip drawn over the second, as MAME's dogyuun.cpp has it)
         for (size_t n = 0; n < first.size(); n++) {
@@ -155,6 +168,12 @@ void Toaplan2::BatsugunDraw() {
         }
         Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
         return;
+    }
+    // (the mixing's choice, for a scene: before the mixing puts the second's pens among the first's)
+    for (size_t n = 0; tap && n < first.size(); n++) {
+        const uint16_t a = first[n], b = second[n];
+        const bool other = (b & 0x000F) && (!(a & 0x000F) || (a & 0x0780) > (b & 0x0780));
+        tap->Shown(n, other ? frontSecond[n] : frontFirst[n]);
     }
     for (size_t n = 0; n < first.size(); n++) {
         const uint16_t a = first[n], b = second[n];

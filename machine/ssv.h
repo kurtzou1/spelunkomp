@@ -19,6 +19,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 
 #include <cstdint>
 #include <memory>
@@ -126,6 +127,8 @@ public:
         Draw();
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // The frames the game wrote to the sprite RAM in (none in a frame is a late one)
     uint32_t pictures = 0;
 
@@ -200,6 +203,9 @@ private:
     std::vector<uint32_t> m_picture;
     int m_shadowMask = 0, m_shadowShift = 0;
     void Draw();
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void Compose();
     uint16_t Sprite(uint32_t index) const;
     uint16_t Scroll(uint32_t byteOffset) const {
         return m_scroll[(byteOffset / 2) & 0x3F];
@@ -207,11 +213,29 @@ private:
     struct Rect {
         int minX, maxX, minY, maxY;
     };
-    void GfxLine(const Rect &clip, int gfx, uint32_t code, uint32_t color, bool flipX, bool flipY, int baseX, bool shadow,
+    template <bool kSplit> void GfxLine(const Rect &clip, int gfx, uint32_t code, uint32_t color, bool flipX, bool flipY, int baseX, bool shadow,
                  int realLine, int line);
     void TileAt(int x, int y, int size, int page, int &code, int &attr, bool &flipX, bool &flipY) const;
-    void RowOf64(const Rect &clip, int inY, int scrollReg);
-    void DrawSprites(const Rect &clip);
+    template <bool kSplit> void RowOf64(const Rect &clip, int inY, int scrollReg);
+    template <bool kSplit> void DrawSprites(const Rect &clip);
+    uint32_t PaletteColour(uint16_t index) const { // (red in the low byte)
+        const uint8_t *p = &m_palette[static_cast<size_t>(index) * 4];
+        const uint32_t c = static_cast<uint32_t>(p[2] | p[3] << 8) << 16 | static_cast<uint32_t>(p[0] | p[1] << 8);
+        return 0xFF000000u | (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF);
+    }
+
+public:
+    // (the scene's runs: what each number in the tap is, a tile layer's scroll set or one of these)
+    static constexpr int kSplitSprites = -1, kSplitBack = -2;
+    static constexpr size_t kSplitRuns = 32;
+    const std::vector<int> &SplitKinds() const {
+        return m_splitKinds;
+    }
+
+private:
+    std::vector<int> m_splitKinds;
+    int m_splitRun = 0;
+    void SplitRun(int kind);
 };
 
 } // namespace spelunk

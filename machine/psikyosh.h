@@ -27,6 +27,7 @@
 
 #include "eeprom93c46.h"
 #include "inputs.h"
+#include "scene_tap.h"
 #include "sh3.h"
 
 #include <array>
@@ -92,6 +93,8 @@ public:
         Draw();
     }
     bool noPicture = false;  // (frames run for their state alone: online play's catching up)
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // The frames the game finished a new sprite list in (it sets bit 0 of the video chip's 0x5FFDD each time): none in a
     // frame is a late one, the board's slowdown
     uint32_t pictures = 0;
@@ -150,10 +153,14 @@ private:
     std::vector<uint8_t> m_zoomBuffer;
     void LatchSprites();
     void Draw();
-    void DrawSprites(int priority);
-    void DrawLayer(int layer, int priority);
-    void PostBlend(int priority);
-    void DrawSprite(const Sprite &s, int alpha, uint32_t zoomX, uint32_t zoomY, uint16_t z);
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void Compose();
+    int m_splitPriority = 0; // (of the sprite being drawn: the tap's)
+    template <bool kSplit> void DrawSprites(int priority);
+    template <bool kSplit> void DrawLayer(int layer, int priority);
+    template <bool kSplit> void PostBlend(int priority);
+    template <bool kSplit> void DrawSprite(const Sprite &s, int alpha, uint32_t zoomX, uint32_t zoomY, uint16_t z);
     uint32_t Pen(uint32_t index) const;
     uint8_t TilePixel(bool eightBit, uint32_t tile, int x, int y) const;
 };

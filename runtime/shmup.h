@@ -151,6 +151,8 @@ struct Facts {
     // Or (68000 boards) what says so from the board as it is, for a game with no such word (Mazinger Z: its stage's
     // script has passed the place the boss comes on at; Air Gallet: its stage has asked for the bosses' tune)
     bool (*bossOn)(const Board &board) = nullptr;
+    // The frames after which a trip to the boss is given up: more than the longest stage has before its boss
+    uint32_t bossTrip = 30000;
     // A 32-bit word that is 1 while the ship is flown (CV1000; 0: not known; not needed with scriptStage, whose
     // stages begin with the ship flown)
     uint32_t shipState = 0;

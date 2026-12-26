@@ -16,12 +16,28 @@ namespace spelunk::shmup {
 namespace {
     // The stage a game beginning now is to start at (0: as the game would), and whether it is to be run on to its boss
     int g_stage = 0;
-    // The hit boxes read at the game's hit test (Facts::hitTest), and the frame they are of (only drawn: no part of the
-    // game's state)
-    std::vector<HitBox> g_caught;
-    uint64_t g_caughtFrame = ~0ull;
+    // The hit boxes read at the game's hit test (Facts::hitTest), and the frame they are of (drawn, and the touch controls'
+    // ship: no part of the game's state). Those of the last few frames: run-ahead's frames are run and taken back, and the
+    // boxes wanted next are those of the frame before them
+    struct Caught {
+        uint64_t frame = ~0ull;
+        std::vector<HitBox> boxes;
+    };
+    Caught g_caught[8];
     const Facts *g_hitFacts = nullptr;
     const Board *g_hitBoard = nullptr;
+    Caught &CaughtIn(uint64_t frame) {
+        return g_caught[frame % std::size(g_caught)];
+    }
+    // At the hit test (once a frame for each ship tested: the frame's first starts the frame's boxes afresh)
+    void Catch() {
+        Caught &caught = CaughtIn(g_hitBoard->frame);
+        if (caught.frame != g_hitBoard->frame) {
+            caught.boxes.clear();
+            caught.frame = g_hitBoard->frame;
+        }
+        g_hitFacts->hitBoxes(*g_hitBoard, caught.boxes);
+    }
     bool g_toBossWanted = false;
     // "Begin at the stage" (Game::beginNow): the board made anew is being driven, unseen, through its start-up, a coin
     // and Start to a new game, until the stage chosen begins (g_stageBegun: the drive ends there), or this long
@@ -189,11 +205,7 @@ void Install(Board &board, const Facts &facts) {
             g_hitFacts = &facts;
             g_hitBoard = &board;
             AddHook(facts.hitTest, "shmup: hit test", [](M68K &) {
-                if (g_caughtFrame != g_hitBoard->frame) {
-                    g_caught.clear();
-                    g_caughtFrame = g_hitBoard->frame;
-                }
-                g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+                Catch();
                 return false;
             });
         }
@@ -245,11 +257,7 @@ void Install(Board &board, const Facts &facts) {
         g_hitFacts = &facts;
         g_hitBoard = &board;
         AddHook(facts.hitTest, "shmup: hit test", [](M68K &) {
-            if (g_caughtFrame != g_hitBoard->frame) {
-                g_caught.clear();
-                g_caughtFrame = g_hitBoard->frame;
-            }
-            g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+            Catch();
             return false;
         });
     }
@@ -277,9 +285,8 @@ void Install(Board &board, const Facts &facts) {
         board.cpu.SetHook(facts.hitTest, [](auto &, void *) {
             // (once a frame: the boxes as the game's collision tests are about to see them; what the tests take away
             // (a bullet that hit) is not gone from them)
-            g_caught.clear();
-            g_caughtFrame = g_hitBoard->frame;
-            g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+            CaughtIn(g_hitBoard->frame).frame = ~0ull;
+            Catch();
         }, nullptr);
     }
 }
@@ -325,12 +332,7 @@ void Install(Board &board, const Facts &facts) {
         g_hitFacts = &facts;
         g_hitBoard = &board;
         board.cpu.SetNativeCall(facts.hitTest, [](SH3 &, void *) {
-            // (once a frame for each ship tested: the frame's first starts the frame's boxes afresh)
-            if (g_caughtFrame != g_hitBoard->frame) {
-                g_caught.clear();
-                g_caughtFrame = g_hitBoard->frame;
-            }
-            g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+            Catch();
             return false; // (the routine itself runs)
         }, nullptr);
     }
@@ -339,6 +341,7 @@ void Install(Board &board, const Facts &facts) {
 #endif
 
 void BeforeFrame(Board &board, const Facts &facts, const int *values) {
+    CaughtIn(board.frame).frame = ~0ull; // (a frame run again, after run-ahead's: its boxes made anew)
     // (the values are in the order Features gives the features in)
     int at = 0;
     const int startStage = HasStageStart(facts) ? values[at++] : 0;
@@ -489,7 +492,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     if (getenv("SPELUNK_TRACE_MODES") && (there || frames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way\n", static_cast<unsigned long long>(board.frame), frames - 1);
     }
-    if (there || ++frames > 30000) {
+    if (there || ++frames > facts.bossTrip) {
         frames = 0;
         return -1;
     }
@@ -520,7 +523,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     if (getenv("SPELUNK_TRACE_MODES") && (there || g_toBossFrames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way, tune %d\n", static_cast<unsigned long long>(board.frame), g_toBossFrames, tune);
     }
-    if (there || ++g_toBossFrames > 30000) {
+    if (there || ++g_toBossFrames > facts.bossTrip) {
         g_toBoss = false;
         return -1;
     }
@@ -536,8 +539,9 @@ namespace {
     // Game::hitBoxes where the boxes are read at the game's hit test: those of the frame just run (none if it ran no
     // test: no ship, or the game not in play)
     void CaughtHitBoxes(const Board &board, std::vector<HitBox> &out) {
-        if (g_caughtFrame + 1 == board.frame) {
-            out.insert(out.end(), g_caught.begin(), g_caught.end());
+        const Caught &caught = CaughtIn(board.frame - 1);
+        if (caught.frame + 1 == board.frame) {
+            out.insert(out.end(), caught.boxes.begin(), caught.boxes.end());
         }
     }
 } // namespace

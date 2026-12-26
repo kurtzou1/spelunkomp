@@ -251,6 +251,8 @@ struct Hw {
         maxSprites = std::max(maxSprites, gpu.spritesDrawn);
     }
 
+    void WantScene(bool) {} // (the scene export's clips: this board takes apart any frame it has shown)
+
     // ---- The scene export (port/scene.h): the chip's picture taken apart, from the layers as they are and the sprites
     // on show (as the GPU draws it), back to front: the sprites that go behind the background, the background, the
     // sprites in front of it, the text ----

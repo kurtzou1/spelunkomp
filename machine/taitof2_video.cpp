@@ -168,13 +168,21 @@ void TaitoF2::DrawSprites(const std::vector<Sprite> &list) {
 
 // One line of the TC0100SCN's three layers, as one: a pixel's colour, with the layer it is of in the top bits (1 the
 // text, 2 and 3 the first and second of the others)
-void TaitoF2::DrawLayers(int y, uint16_t *out) const {
+template <bool kSplit>
+void TaitoF2::Layers(int y, uint16_t *out) const {
     const uint16_t control = m_scroll[6];
     const bool wide = control & 0x10, over = m_scroll[7] & 1;
     const uint32_t across = wide ? 127 : 63;
     const uint32_t v = over ? 255u - static_cast<uint32_t>(y + 8) : static_cast<uint32_t>(y + 8);
     const uint32_t count = static_cast<uint32_t>(tiles.size() / 32);
     uint16_t line[kWidth];
+    // (the scene's: each of the three by itself, the text last, kept for the mixing)
+    uint16_t *split = nullptr;
+    if constexpr (kSplit) {
+        tap->dots[0].resize(static_cast<size_t>(kWidth) * 3 * kHeight);
+        split = &tap->dots[0][static_cast<size_t>(y) * 3 * kWidth];
+        std::fill_n(split, 3 * kWidth, uint16_t{0});
+    }
     std::fill(out, out + kWidth, static_cast<uint16_t>(0x2000));
     if (!count) {
         return;
@@ -211,6 +219,9 @@ void TaitoF2::DrawLayers(int y, uint16_t *out) const {
                 out[x] = line[x];
             }
         }
+        if (kSplit && split) {
+            std::copy_n(line, kWidth, split + layer * kWidth);
+        }
     }
     if (!(control & 4)) {
         const uint32_t map = wide ? 0x8800 : 0x2000, shapes = wide ? 0x9000 : 0x3000;
@@ -223,25 +234,40 @@ void TaitoF2::DrawLayers(int y, uint16_t *out) const {
             const uint16_t dot = static_cast<uint16_t>((((row >> (from + 8)) & 1) << 1) | ((row >> from) & 1));
             if (dot) {
                 out[x] = static_cast<uint16_t>(0x1000 | ((code & 0x3F00) >> 4) | dot);
+                if (kSplit && split) {
+                    split[2 * kWidth + x] = out[x];
+                }
             }
         }
     }
     if (over) {
         std::reverse(out, out + kWidth);
+        for (int layer = 0; kSplit && split && layer < 3; layer++) {
+            std::reverse(split + layer * kWidth, split + (layer + 1) * kWidth);
+        }
     }
+}
+
+void TaitoF2::DrawLayers(int y, uint16_t *out) const {
+    tap ? Layers<true>(y, out) : Layers<false>(y, out);
 }
 
 // --- the TC0360PRI ---
 
 // One line of the picture from the layers' and the sprites': of the two the one its registers put higher, and where they
 // are next to each other a blend of their colour numbers, if it is set to
-void TaitoF2::MixLine(int y) {
+template <bool kSplit>
+void TaitoF2::Mix(int y) {
     const uint16_t *layers = &m_layerDots[static_cast<size_t>(y) * kWidth];
     const bool over = m_flip[oneFrameLess ? 0 : 1];
     const uint16_t *spriteRow = &m_spriteDots[static_cast<size_t>(over ? 255 - (y + kSpriteTop) : y + kSpriteTop) * kSpriteWide];
     uint32_t *out = &m_picture[static_cast<size_t>(y) * kWidth];
     const unsigned layerRanks = (m_mix[5] << 8) | m_mix[4], spriteRanks = (m_mix[7] << 8) | m_mix[6];
     const unsigned blend = m_mix[0] >> 6;
+    if constexpr (kSplit) {
+        tap->BeginLine(kWidth, kHeight, y);
+        tap->backdrop = Colour(m_palette[0]);
+    }
     auto blended = [&](unsigned how, uint32_t high, uint32_t low) -> uint32_t {
         if (blend == 3) {
             switch (how) {
@@ -268,7 +294,35 @@ void TaitoF2::MixLine(int y) {
             colour = layerRank == spriteRank + 1 && spriteRank ? blended(m_mix[0] & 3, layerColour, sprite) : layerColour;
         }
         out[x] = Colour(m_palette[colour & 0xFFF]);
+        if constexpr (kSplit) {
+            // (the scene's numbers, by rank: eight times it, a sprite group's (0-3) below the layers of the same rank,
+            // which hide it; then 4 the text, 5 and 6 the other two)
+            const size_t at = static_cast<size_t>(y) * kWidth + x;
+            int seen = -1;
+            auto put = [&](unsigned rank, unsigned which, uint32_t dot, bool isSeen) {
+                const int into = static_cast<int>(rank * 8 + which);
+                tap->Put(into, at, Colour(m_palette[dot & 0xFFF]));
+                seen = isSeen ? into : seen;
+            };
+            const bool spriteSeen = spriteRank > layerRank;
+            if (spriteRank) {
+                put(spriteRank, sprite >> 10 & 3, sprite, spriteSeen);
+            }
+            const uint16_t *split = &tap->dots[0][static_cast<size_t>(y) * 3 * kWidth];
+            for (int n = 0; n < 3; n++) {
+                const uint16_t dot = split[n * kWidth + x];
+                const unsigned rank = dot & 15 ? (layerRanks >> ((dot >> 12) * 4)) & 15 : 0;
+                if (rank) {
+                    put(rank, 3 + (dot >> 12), dot, !spriteSeen && dot == layer);
+                }
+            }
+            tap->Shown(at, seen);
+        }
     }
+}
+
+void TaitoF2::MixLine(int y) {
+    tap ? Mix<true>(y) : Mix<false>(y);
 }
 
 // The picture's lines above `line`: drawn from what the board's memory holds now

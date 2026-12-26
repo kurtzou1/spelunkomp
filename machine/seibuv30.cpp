@@ -50,7 +50,8 @@ void SeibuV30::BeamTo(uint64_t time) {
 
 void SeibuV30::Store(uint32_t at, uint8_t value, uint64_t time) {
     if (at <= watchHi && at >= watchLo) {
-        fprintf(stderr, "write frame %llu line %lld %s pc %05X [%04X] = %02X\n", static_cast<unsigned long long>(frame),
+        fprintf(stderr, "write frame %llu clock %llu line %lld %s pc %05X [%04X] = %02X\n", static_cast<unsigned long long>(frame),
+                static_cast<unsigned long long>(time),
                 (static_cast<long long>(time) - static_cast<long long>(FrameStart(frame))) / static_cast<long long>(kLineCycles),
                 m_subRuns ? "sub" : "main", m_subRuns ? sub.Pc() : cpu.Pc(), at, value);
     }

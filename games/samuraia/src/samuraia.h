@@ -76,6 +76,9 @@ constexpr int kEdgesAcross[2] = {8, 0xD9}, kEdgesUp[2] = {0x20, 0x118};
 // about the ship's whole pixels (words: x from, y from, x to, y to; 06CF9C makes kBoxX0 on from them)
 constexpr uint32_t kCharacters = 0x0019D2, kCharacterSize = 60;
 constexpr int kCharacter = 0x46, kCharacterBox = 0x20, kCharactersCount = 6;
+// And at +0x1C how many frames the shot is held for the charge attack, let go (a word: 90, 160, 160, 110, 120, 120; the
+// frames held are the word at +0x5C of the player's record; checked with each held from 20 to 130 and 165)
+constexpr int kCharacterCharge = 0x1C, kHeldFor = 0x5C;
 
 
 // --- What hits what ---

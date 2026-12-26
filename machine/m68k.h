@@ -5,6 +5,7 @@
 //
 // An interpreter: Step runs one instruction (or takes an interrupt) and says how many clock cycles it took.
 // Bus and address errors are not modelled. With is020 it is a 68EC020 (machine/m68k_020.cpp).
+// The trace bit is stored, but trace exceptions are not modelled.
 #pragma once
 
 #include <cstdio>

@@ -20,7 +20,8 @@
 //                                                up: an illustration clean of the HUD and sprites over it. PGM:
 //                                                background, sprites-behind, sprites, text, a sprites layer with
 //                                                ":N" only its sprites at least N pixels both ways and "!P,Q" those
-//                                                of palettes P and Q left out; port/hw_pgm.h's LayerArt)
+//                                                of palettes P and Q left out; port/hw_pgm.h's LayerArt.
+//                                                Seibu's V30 boards: the scene export's names, port/hw_seibuv30.h)
 //   side_art_3 = Stage 2 | 4830 | 0 34 240 268 | start_stage=2
 //                                                (then, if it needs them, the features of a run of its own, as
 //                                                 side_art_features names them, and that run's controls, as

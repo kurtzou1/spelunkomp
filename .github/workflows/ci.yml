@@ -105,6 +105,8 @@ jobs:
         run: ninja -C build/games m68k-test && build/games/m68k-test
       - name: The Z80 interpreter's self-test (no game data)
         run: ninja -C build/games z80-test && build/games/z80-test
+      - name: The V30's clocks, every opcode (no game data)
+        run: ninja -C build/games v30-times-test && build/games/v30-times-test
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test
       - name: The score by stage on made-up games
@@ -174,6 +176,8 @@ jobs:
         run: ninja -C build/games m68k-test && build/games/m68k-test.exe
       - name: The Z80 interpreter's self-test (no game data)
         run: ninja -C build/games z80-test && build/games/z80-test.exe
+      - name: The V30's clocks, every opcode (no game data)
+        run: ninja -C build/games v30-times-test && build/games/v30-times-test.exe
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test.exe
       - name: The score by stage on made-up games

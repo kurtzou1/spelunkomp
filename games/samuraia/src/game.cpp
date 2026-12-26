@@ -215,6 +215,15 @@ const Game &ThisGame() {
         };
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (CHARGE held as long as the character takes)
+        g.touchCharged = [](const Board &board) {
+            const int character = Word(board, kPlayer1 + kCharacter);
+            if (character < 0 || character >= kCharactersCount) {
+                return false;
+            }
+            const uint32_t at = kCharacters + static_cast<uint32_t>(character) * kCharacterSize + kCharacterCharge;
+            return Word(board, kPlayer1 + kHeldFor) > (board.program[at] << 8 | board.program[at + 1]);
+        };
         return g;
     }();
     return game;

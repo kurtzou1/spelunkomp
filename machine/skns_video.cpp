@@ -498,7 +498,8 @@ void Skns::DrawTilemap(std::vector<uint16_t> &bmp, std::vector<uint8_t> &flags, 
     }
 }
 
-void Skns::Draw() {
+template <bool kSplit>
+void Skns::Compose() {
     PaletteUpdate();
 
     std::fill(m_bgLower.begin(), m_bgLower.end(), 0);
@@ -517,6 +518,10 @@ void Skns::Draw() {
     const uint32_t *clut = m_clut.data();
     const uint16_t *sprBmp = m_spriteBitmap[m_spriteBuf].data();
 
+    if constexpr (kSplit) {
+        tap->Begin(kWidth, kHeight);
+        tap->backdrop = m_clut[0] & 0x00FFFFFFu;
+    }
     for (int y = 0; y < kHeight; y++) {
         const uint16_t *src = &m_bgLower[y * kWidth];
         const uint8_t *srcFlags = &m_bgFlagsLower[y * kWidth];
@@ -537,6 +542,20 @@ void Skns::Draw() {
             const bool penDraw = (pendata & 0xFFu) != 0;
             const bool pen2Draw = (pendata2 & 0xFFu) != 0;
             const bool pen3Draw = (pendata3 & 0xFFu) != 0;
+            // (the scene's numbers, back to front: three times the priority, the sprites' level there before the tiles,
+            // and of two tiles of one priority the higher map over the lower)
+            if constexpr (kSplit) {
+                const size_t at = static_cast<size_t>(y) * kWidth + x;
+                if (penDraw) {
+                    tap->Put(pri * 3 + 1, at, clut[pendata] & 0x00FFFFFFu);
+                }
+                if (pen2Draw) {
+                    tap->Put(pri2 * 3 + 2, at, clut[pendata2] & 0x00FFFFFFu);
+                }
+                if (pen3Draw) {
+                    tap->Put(pri3 * 3, at, clut[pendata3] & 0x00FFFFFFu);
+                }
+            }
 
             uint16_t bgPen = 0;
             uint16_t bgPri = 0;
@@ -590,6 +609,10 @@ void Skns::Draw() {
             dst[x] = (coldat & 0x00FFFFFFu) | 0xFF000000u;
         }
     }
+}
+
+void Skns::Draw() {
+    tap ? Compose<true>() : Compose<false>();
 }
 
 } // namespace spelunk

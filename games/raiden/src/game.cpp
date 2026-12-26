@@ -5,6 +5,8 @@
 #include "raiden.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 namespace spelunk {
 
@@ -58,6 +60,83 @@ namespace {
                 }
             }, nullptr);
         }
+    }
+
+    // --- Touch movement 1:1 (Game::moveShip, Game::shipAt) ---
+    // Where the finger has player 1's ship is kept as the game reads its controls, as seen (its place less the view's), and
+    // the ship put there as the game has taken the stick's step (kStepTaken): the view has moved by then, and the game's
+    // edges come next. Frames are run in between that are then taken back (run-ahead's, the input lag readout's looks): what
+    // was asked is not used up by a step, and the last step's frame can be ahead of the board's. It holds for a ship about
+    // where it was as it was asked, or where it was put: not another as that frame comes again after rewind or Reset
+    constexpr uint64_t kNever = ~uint64_t(0), kLateMost = 8; // (the game's own frame can take a few of the board's)
+    constexpr int kAbout = 8;
+    uint64_t g_steeredIn = kNever, g_askedIn = kNever; // (the board's frames of the last step, and of the last asking)
+    double g_to[2];                                    // (where: up the picture and across it, as seen)
+    int g_from[2], g_put[2];                           // (the ship's places as it was asked, and as it was last put)
+    // A place up the picture or across it, its fraction (sixteenths) with it, less the view's: as the game reads the ship's
+    // controls the view has made its move of the frame, and the ship not yet its own, so that move is taken off
+    double Seen(const Board &board, uint32_t place, uint32_t fraction, uint32_t view, uint32_t viewMoved) {
+        const int moved = board.cpu.Pc() == kControlsRead ? Word(board, viewMoved) : 0;
+        return static_cast<int16_t>(Word(board, kShip1 + place) - Word(board, view) + moved) +
+               static_cast<int16_t>(Word(board, kShip1 + fraction)) / 16.0;
+    }
+    void PutWord(Board &board, uint32_t address, int value) {
+        board.ram[address] = static_cast<uint8_t>(value);
+        board.ram[address + 1] = static_cast<uint8_t>(value >> 8);
+    }
+    bool Steered(const Board &board) {
+        return Word(board, kDemo) == 0 && Word(board, kPhase) != 0 && Word(board, kControlsHeld) == 0 && Word(board, kPlayer1) != 0 &&
+               board.ram[kShip1] != 0 && g_steeredIn != kNever && board.frame + kLateMost >= g_steeredIn &&
+               board.frame <= g_steeredIn + kLateMost;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        if (!Steered(board)) {
+            return false;
+        }
+        x = static_cast<float>(Seen(board, kUpOffset, kUpFraction, kCameraAlong, kMovedAlong) - kBoxBelow);
+        y = static_cast<float>(Seen(board, kAcrossOffset, kAcrossFraction, kCameraAcross, kMovedAcross) - kFirstLine);
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        if (!Steered(board)) {
+            g_askedIn = kNever;
+            return false;
+        }
+        if (put) {
+            // (where kStepTaken will put it, whatever the step: to the sixteenth the game keeps)
+            x = static_cast<float>(std::lround(g_to[0] * 16) / 16.0 - kBoxBelow);
+            y = static_cast<float>(std::lround(g_to[1] * 16) / 16.0 - kFirstLine);
+            return true;
+        }
+        g_to[0] = std::clamp(static_cast<double>(x) + kBoxBelow, double(kUpEdges[0]), double(kUpEdges[1]));
+        g_to[1] = std::clamp(static_cast<double>(y) + kFirstLine, double(kAcrossEdges[0]), double(kAcrossEdges[1]));
+        x = static_cast<float>(g_to[0] - kBoxBelow);
+        y = static_cast<float>(g_to[1] - kFirstLine);
+        g_from[0] = Word(board, kShip1 + kUpOffset);
+        g_from[1] = Word(board, kShip1 + kAcrossOffset);
+        g_askedIn = board.frame;
+        return true;
+    }
+    void StepTaken(V30 &cpu, void *context) {
+        Board &board = *static_cast<Board *>(context);
+        if (cpu.Reg(V30::BP) != kShip1) {
+            return;
+        }
+        g_steeredIn = board.frame;
+        const int now[2] = {Word(board, kShip1 + kUpOffset), Word(board, kShip1 + kAcrossOffset)};
+        const auto about = [&now](const int at[2]) {
+            return std::abs(static_cast<int16_t>(now[0] - at[0])) <= kAbout && std::abs(static_cast<int16_t>(now[1] - at[1])) <= kAbout;
+        };
+        if (g_askedIn == kNever || board.frame < g_askedIn || board.frame > g_askedIn + kLateMost || !(about(g_from) || about(g_put))) {
+            return;
+        }
+        const long up = std::lround(g_to[0] * 16), across = std::lround(g_to[1] * 16);
+        PutWord(board, kShip1 + kUpOffset, Word(board, kCameraAlong) + static_cast<int>(up >> 4));
+        PutWord(board, kShip1 + kUpFraction, static_cast<int>(up & 15));
+        PutWord(board, kShip1 + kAcrossOffset, Word(board, kCameraAcross) + static_cast<int>(across >> 4));
+        PutWord(board, kShip1 + kAcrossFraction, static_cast<int>(across & 15));
+        g_put[0] = Word(board, kShip1 + kUpOffset);
+        g_put[1] = Word(board, kShip1 + kAcrossOffset);
     }
 
     // --- The hit boxes: the lists the sub CPU tests, as they stay in its RAM until the next frame's ---
@@ -123,7 +202,17 @@ const Game &ThisGame() {
         g.start = [](Board &board) {
             install(board);
             InstallHooks(board);
+            board.cpu.SetHook(kStepTaken, StepTaken, &board);
         };
+        g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_steeredIn);
+            ar.Pod(g_askedIn);
+            ar.Pod(g_to);
+            ar.Pod(g_from);
+            ar.Pod(g_put);
+        };
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

@@ -512,6 +512,8 @@ struct Hw {
             keptDraws[0].assign(drawList.draws.begin(), drawList.draws.end());
         }
     }
+    void WantScene(bool) {} // (the scene export's clips: this board takes apart any frame it has shown)
+
     // The picture on show taken apart: the blitter draws every frame into one picture, so the layers are the frame's
     // draws in the game's order, those that follow one another from the same part of VRAM in the same way one layer.
     // The draws are those of the last frame that drew into the window on show, run again here from VRAM as it is now

@@ -18,6 +18,8 @@
 // and toaplan_txtilemap.cpp describe them (BSD-3-Clause; Quench, David Haywood, Yochizo): see THIRD_PARTY_NOTICES.md.
 #pragma once
 
+#include "scene_tap.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -80,10 +82,14 @@ struct Gp9001 {
     // At the vertical blank: the sprite list copied for the next picture
     void LatchSprites();
     // The picture: 320 x 240, 32 bits a pixel, red in the low byte
-    void Draw(uint32_t *out) const;
+    void Draw(uint32_t *out, SceneTap *tap = nullptr) const;
     // The picture as palette entries (11 bits, and bit 11 for a bullet to be tinted; 0 where nothing was drawn), for a
     // board that mixes two chips' pictures
-    void DrawPens(uint16_t *pens) const;
+    // With a tap (the scene export's), each pixel of each layer and of the sprites is put there too, as a palette entry,
+    // numbered `base` + `step` * (its priority * 4 + the layer, or 3 for sprites), the text kSplitText; `front` gets the
+    // number of what is seen (0 and the rest as they were where nothing was drawn)
+    static constexpr int kSplitText = 140;
+    void DrawPens(uint16_t *pens, SceneTap *tap = nullptr, int base = 0, int step = 1, int16_t *front = nullptr) const;
     // Palette entries made colours, through a palette of 2,048 words (bit 11 set: in shades of `tint`, if not 0)
     static void Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint = 0);
     // (for the tools: how many sprites the last picture had)
@@ -95,6 +101,9 @@ struct Gp9001 {
     void Serialize(Archive &ar);
 
 private:
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void ComposePens(uint16_t *pens, SceneTap *tap, int base, int step, int16_t *front) const;
     void ScrollWrite(uint16_t value, uint16_t mask);
 };
 
