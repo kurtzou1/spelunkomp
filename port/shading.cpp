@@ -161,7 +161,6 @@ namespace {
         void(GL_CALL *DeleteFramebuffers)(GLsizei, const GLuint *);
         void(GL_CALL *BindFramebuffer)(GLenum, GLuint);
         void(GL_CALL *FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
-        void(GL_CALL *BlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, unsigned, GLenum);
         void(GL_CALL *ClearColor)(float, float, float, float);
         void(GL_CALL *Clear)(unsigned);
         void(GL_CALL *Disable)(GLenum);
@@ -205,7 +204,6 @@ namespace {
             take(DeleteFramebuffers, "glDeleteFramebuffers");
             take(BindFramebuffer, "glBindFramebuffer");
             take(FramebufferTexture2D, "glFramebufferTexture2D");
-            take(BlitFramebuffer, "glBlitFramebuffer");
             take(ClearColor, "glClearColor");
             take(Clear, "glClear");
             take(Disable, "glDisable");
@@ -688,19 +686,10 @@ void Shading::RepeatNow() {
     const int left = static_cast<int>(std::lround(m_lastWhere.x)), right = static_cast<int>(std::lround(m_lastWhere.x + m_lastWhere.w));
     const int top = windowHeight - static_cast<int>(std::lround(m_lastWhere.y)), foot = windowHeight - static_cast<int>(std::lround(m_lastWhere.y + m_lastWhere.h));
     if (m_lastShaded && m_drawn) {
-        if (!m_lastTurn) {
-            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_drawnFrame);
-            gl.BlitFramebuffer(0, 0, m_drawnWidth, m_drawnHeight, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        } else {
-            Lay(m_drawn, left, foot, right - left, top - foot, m_lastTurn, false);
-        }
+        // (drawn, never blitted, as ShowNow's: a window with samples of the driver's own stays black)
+        Lay(m_drawn, left, foot, right - left, top - foot, m_lastTurn, false);
     } else if (m_picture) {
-        if (!m_lastTurn) {
-            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_pictureFrame);
-            gl.BlitFramebuffer(0, 0, m_width, m_height, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_LINEAR);
-        } else {
-            Lay(m_picture, left, foot, right - left, top - foot, m_lastTurn, false);
-        }
+        Lay(m_picture, left, foot, right - left, top - foot, m_lastTurn, false);
     }
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     if (m_lastOverlay && m_overlay) {
