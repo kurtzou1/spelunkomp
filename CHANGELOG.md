@@ -14,6 +14,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
   file of machine-readable JSON (`spelunk-check68k-1`): the counts, every mismatching block's registers, flags, cycles
   and writes (before, expected, got) and its `exit_status`. Without `--json`, the human output and exit codes are unchanged.
+- **`tools/fx68kbench`: a synthetic 68k instruction-form bench** (issue #213). A small, ROM-free corpus of MC68000UM/ISA
+  instruction forms (DIVU, DIVS, MOVEM, ABCD, Bcc, STOP, MOVE, interrupts and odd-address accesses) checked against
+  the port's interpreter, with an optional external fx68k reference check.
 
 ## 0.15.0-beta.1
 
