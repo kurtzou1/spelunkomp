@@ -3,7 +3,7 @@
 对象：PGM 街机 **DoDonPachi Dai-Ou-Jou Black Label**（`ddpdojblk`）的 128 KB 工作 RAM（CPU 地址 `0x800000`–`0x81FFFF`，大端）。
 RAM dump 中 CPU 地址 `A` 的字节位于 `dump[A - 0x800000]`。
 
-**事实来源**：`research/` 下 10 个专题的研究笔记与独立复核报告（`<key>.md` 与 `<key>.verify.md`，共 20 份；key = boss、entities、gap1_boss_data、gap2_continue_flow、gap3_player_2p、gap4_bee_pool、player、scoring、system、tables）。
+**事实来源**：`research/` 下 10 个专题的研究笔记与独立复核报告（`<key>.md` 与 `<key>.verify.md`，共 20 份；key = boss、entities、gap1_boss_data、gap2_continue_flow、gap3_player_2p、gap4_bee_pool、player、scoring、system、tables）加最终确认笔记 `research/confirm_final.md`。
 **以 `<key>.verify.md` 为准**：本表只收录复核后仍成立的内容；复核判为 **rejected** 的条目集中列在 §9，不再作为地址事实；**inconclusive / hypothesis / open** 集中列在 §8，不进入确定读取路径。少量只在一份笔记出现、未被 verify 单独点名的地址，均在证据栏注明来源（例如 `gap4 C7`、`system C10`）。
 
 排版参考同工作区 `<临时目录>/ref/ketsui/ADDRESSES.md` 的组织形式，**未复制任何 Ketsui 内容**。
