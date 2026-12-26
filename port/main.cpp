@@ -3830,7 +3830,8 @@ int main(int argc, char **argv) {
     // host's state taken at the title instead would be some 11 MB to send on a CV1000, its VRAM full)
     const uint64_t titleFrame = config.count("title_frame") ? strtoull(config["title_frame"].c_str(), nullptr, 0) : 0;
     const size_t bootAt = FeatureIndex("boot");
-    auto skipBoot = [&]() { return titleFrame > 0 && bootAt < features.size() && features[bootAt] == 0; };
+    auto skipBoot = [&]() { return titleFrame > 0 && bootAt < features.size() && features[bootAt] != 1; }; // (1: the whole boot)
+    auto darkBoot = [&]() { return bootAt < features.size() && features[bootAt] == 2; }; // (no loading screen: black)
     bool booting = skipBoot();
     if (!startState.empty()) {
         std::vector<uint8_t> data;
@@ -4172,7 +4173,7 @@ int main(int argc, char **argv) {
     // speed the frames go at (called after any of them)
     auto loadingShown = std::chrono::steady_clock::time_point{};
     int loadingStep = 0;
-    auto loading = [&]() {
+    auto loading = [&](bool dark = false) {
         const auto now = std::chrono::steady_clock::now();
         const auto since = now - loadingShown;
         if (since < std::chrono::milliseconds(66)) {
@@ -4189,7 +4190,9 @@ int main(int argc, char **argv) {
             recomp::turn::TurnedSize(turn, w, h, uw, uh);
         }
         std::vector<uint32_t> upright(static_cast<size_t>(uw) * uh, 0xFF000000u);
-        port::DrawLoading(upright.data(), uw, uh, compactMenu(), loadingStep, recomp::i18n::Tr("Loading"));
+        if (!dark) {
+            port::DrawLoading(upright.data(), uw, uh, compactMenu(), loadingStep, recomp::i18n::Tr("Loading"));
+        }
         shown.resize(static_cast<size_t>(w) * h);
         if (turn) {
             recomp::turn::TurnPixels(upright.data(), uw, uh, turn, shown.data());
@@ -4221,7 +4224,7 @@ int main(int argc, char **argv) {
             if (keepAlive && board->frame % 30 == 0) {
                 keepAlive->KeepAlive();
             }
-            loading();
+            loading(darkBoot());
         }
         controls.forced = forcedBefore;
         booting = false;
@@ -6225,7 +6228,7 @@ int main(int argc, char **argv) {
             if (stopAfter && frameCount >= stopAfter && !waitingHost) {
                 running = false;
             }
-            loading(); // (the boot takes a few seconds even so)
+            loading(darkBoot()); // (the boot takes a few seconds even so)
             continue; // (straight to the title: the boot not shown; a check's picture of a frame of it still is)
         }
         // (nor stopped, a frame on at a time, slowed or faster: there the frame shown is the game's own, as cps2recomp's)
