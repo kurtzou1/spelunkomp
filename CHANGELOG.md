@@ -11,6 +11,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
 - **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
+- **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
+  file of machine-readable JSON (`spelunk-check68k-1`): the counts, every mismatching block's registers, flags, cycles
+  and writes (before, expected, got) and its `exit_status`. Without `--json`, the human output and exit codes are unchanged.
 
 ## 0.15.0-beta.1
 
