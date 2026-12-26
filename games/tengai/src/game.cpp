@@ -182,6 +182,11 @@ const Game &ThisGame() {
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (CHARGE held as long as it takes, and no longer than a moment with no support to charge)
+        g.touchCharged = [](const Board &board) {
+            const int state = Word(board, tengai::kChargeState);
+            return state == 0 || (state & tengai::kCharged) != 0;
+        };
         return g;
     }();
     return game;

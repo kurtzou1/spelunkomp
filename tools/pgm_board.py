@@ -53,55 +53,55 @@ def run(headless, folder, cfg, magic, requests):
 def main():
     core, vb_rom, ss_rom, zip_path = sys.argv[1:5]
     headless = os.path.abspath(sys.argv[5] if len(sys.argv) > 5 else "build/ddp2/spelunk-headless")
-    folder = tempfile.mkdtemp()
-    res = lambda *p: os.path.join(core, "util", *p)
+    with tempfile.TemporaryDirectory() as folder:
+        res = lambda *p: os.path.join(core, "util", *p)
 
-    # vram_bench: run.py's matrix, the windows the board was given
-    hw = [json.loads(l) for l in open(res("vram_bench", "results", "hw_full.jsonl"))]
-    windows = {k: tuple(v) for k, v in hw[0]["windows"].items()}
-    board = {}
-    for r in hw[1:]:
-        board.setdefault((r["variant"], r["target"], r["logical_window"], r["flags"]), []).append(r["accesses_per_frame"])
-    tests = [(v, t, w, f) for v in VARIANTS[1:12] for t in TARGETS for w in ("all", "vblank", "active", "hline")
-             for f in (0, 1)] + [("nomem", "work_ram", w, 0) for w in ("all", "vblank", "active", "hline")]
-    gaps = [(v, t, f) for v in ("word_r", "word_r_p1", "word_r_p2", "word_r_p4", "word_r_p8", "alt_rw", "rmw")
-            for t, f in ((1, 0), (1, 1), (0, 0))]
-    cfg = make_set(folder, "vram_bench", vb_rom, zip_path)
-    reqs = [(1, b"")]
-    for v, t, w, f in tests:
-        wid, lo, hi = windows[w]
-        reqs.append((0x10, struct.pack(">BBBBHHH", VARIANTS.index(v), TARGETS.index(t), wid, f, 60, lo, hi)))
-    for v, t, f in gaps:
-        reqs.append((0x10, struct.pack(">BBBBHHH", VARIANTS.index(v), t, 1, f, 60, 16, 200)))
-    out = run(headless, folder, cfg, b"VB", reqs)[1:]
-    apf = lambda p: struct.unpack(">BBBBHHHHIIII", p)
-    deltas = []
-    for (v, t, w, f), p in zip(tests, out):
-        r = apf(p)
-        a, b = r[8] * r[7] / r[4], statistics.median(board[(v, t, w, f)])
-        deltas.append(((a - b) / b * 100, v, t, w, f, a, b))
-    deltas.sort(key=lambda d: -abs(d[0]))
-    for tol in (0.5, 1, 2):
-        print("vram_bench: %d of %d results within %.1f%% of the board" % (sum(abs(d[0]) <= tol for d in deltas), len(deltas), tol))
-    for d in deltas[:12]:
-        print("  %+6.2f%%  %-9s %-8s %-6s %d  port %9.1f  board %9.1f" % d)
-    gap_board = {r["variant"]: r for r in map(json.loads, open(res("vram_bench", "results", "hw_gap.jsonl"))) if r["type"] == "probe"}
-    print("gap probes, lines 16-199 (port / board): contended, CPU first, work RAM")
-    for n, v in enumerate(dict.fromkeys(g[0] for g in gaps)):
-        vals = [apf(p) for p in out[len(tests) + 3 * n:len(tests) + 3 * n + 3]]
-        print("  %-10s" % v + "".join("  %8.1f / %8.1f" % (r[8] * r[7] / r[4], gap_board[v][k])
-                                    for r, k in zip(vals, ("lock_apf", "free_apf", "work_apf"))))
+        # vram_bench: run.py's matrix, the windows the board was given
+        hw = [json.loads(l) for l in open(res("vram_bench", "results", "hw_full.jsonl"))]
+        windows = {k: tuple(v) for k, v in hw[0]["windows"].items()}
+        board = {}
+        for r in hw[1:]:
+            board.setdefault((r["variant"], r["target"], r["logical_window"], r["flags"]), []).append(r["accesses_per_frame"])
+        tests = [(v, t, w, f) for v in VARIANTS[1:12] for t in TARGETS for w in ("all", "vblank", "active", "hline")
+                 for f in (0, 1)] + [("nomem", "work_ram", w, 0) for w in ("all", "vblank", "active", "hline")]
+        gaps = [(v, t, f) for v in ("word_r", "word_r_p1", "word_r_p2", "word_r_p4", "word_r_p8", "alt_rw", "rmw")
+                for t, f in ((1, 0), (1, 1), (0, 0))]
+        cfg = make_set(folder, "vram_bench", vb_rom, zip_path)
+        reqs = [(1, b"")]
+        for v, t, w, f in tests:
+            wid, lo, hi = windows[w]
+            reqs.append((0x10, struct.pack(">BBBBHHH", VARIANTS.index(v), TARGETS.index(t), wid, f, 60, lo, hi)))
+        for v, t, f in gaps:
+            reqs.append((0x10, struct.pack(">BBBBHHH", VARIANTS.index(v), t, 1, f, 60, 16, 200)))
+        out = run(headless, folder, cfg, b"VB", reqs)[1:]
+        apf = lambda p: struct.unpack(">BBBBHHHHIIII", p)
+        deltas = []
+        for (v, t, w, f), p in zip(tests, out):
+            r = apf(p)
+            a, b = r[8] * r[7] / r[4], statistics.median(board[(v, t, w, f)])
+            deltas.append(((a - b) / b * 100, v, t, w, f, a, b))
+        deltas.sort(key=lambda d: -abs(d[0]))
+        for tol in (0.5, 1, 2):
+            print("vram_bench: %d of %d results within %.1f%% of the board" % (sum(abs(d[0]) <= tol for d in deltas), len(deltas), tol))
+        for d in deltas[:12]:
+            print("  %+6.2f%%  %-9s %-8s %-6s %d  port %9.1f  board %9.1f" % d)
+        gap_board = {r["variant"]: r for r in map(json.loads, open(res("vram_bench", "results", "hw_gap.jsonl"))) if r["type"] == "probe"}
+        print("gap probes, lines 16-199 (port / board): contended, CPU first, work RAM")
+        for n, v in enumerate(dict.fromkeys(g[0] for g in gaps)):
+            vals = [apf(p) for p in out[len(tests) + 3 * n:len(tests) + 3 * n + 3]]
+            print("  %-10s" % v + "".join("  %8.1f / %8.1f" % (r[8] * r[7] / r[4], gap_board[v][k])
+                                        for r, k in zip(vals, ("lock_apf", "free_apf", "work_apf"))))
 
-    # sdr_stress: 4 loops x 0..224 sprites, 120 frames, seed 0x1234
-    cfg = make_set(folder, "sdr_stress", ss_rom, zip_path)
-    loops = ["nomem", "rom_hot", "rom_miss", "rom_code"]
-    sdr = [(v, c) for v in range(4) for c in (0, 32, 64, 128, 224)]
-    out = run(headless, folder, cfg, b"SS", [(1, b"")] + [(0x10, struct.pack(">BBHHH", v, 0, 120, c, 0x1234)) for v, c in sdr])[1:]
-    board = {(r["variant"], r["sprite_count"]): r["chunks"] for r in map(json.loads, open(res("sdr_stress", "results", "sdr_hw_postfix.jsonl"))) if "variant" in r}
-    print("sdr_stress (chunks in 120 frames, port / board)")
-    for (v, c), p in zip(sdr, out):
-        a, b = struct.unpack(">BBHHHIII", p)[5], board[(loops[v], c)]
-        print("  %-9s %3d sprites  %7d / %7d  %+.3f%%" % (loops[v], c, a, b, (a - b) / b * 100))
+        # sdr_stress: 4 loops x 0..224 sprites, 120 frames, seed 0x1234
+        cfg = make_set(folder, "sdr_stress", ss_rom, zip_path)
+        loops = ["nomem", "rom_hot", "rom_miss", "rom_code"]
+        sdr = [(v, c) for v in range(4) for c in (0, 32, 64, 128, 224)]
+        out = run(headless, folder, cfg, b"SS", [(1, b"")] + [(0x10, struct.pack(">BBHHH", v, 0, 120, c, 0x1234)) for v, c in sdr])[1:]
+        board = {(r["variant"], r["sprite_count"]): r["chunks"] for r in map(json.loads, open(res("sdr_stress", "results", "sdr_hw_postfix.jsonl"))) if "variant" in r}
+        print("sdr_stress (chunks in 120 frames, port / board)")
+        for (v, c), p in zip(sdr, out):
+            a, b = struct.unpack(">BBHHHIII", p)[5], board[(loops[v], c)]
+            print("  %-9s %3d sprites  %7d / %7d  %+.3f%%" % (loops[v], c, a, b, (a - b) / b * 100))
 
 
 main()

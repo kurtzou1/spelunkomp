@@ -15,7 +15,8 @@ namespace {
 } // namespace
 
 // A line as the board makes it (y: from the top of the 256, the picture not turned over)
-void SeibuV30::DrawLine(int y, const uint8_t *list) {
+template <bool kSplit>
+void SeibuV30::ComposeLine(int y, const uint8_t *list) {
     uint32_t *out = m_picture.data() + static_cast<size_t>(y - kTop) * kWidth;
     const bool over = m_control & 0x40; // (the picture turned over: each line drawn as its opposite, from its other end)
     const int line = over ? 255 - y : y;
@@ -28,6 +29,19 @@ void SeibuV30::DrawLine(int y, const uint8_t *list) {
         const unsigned v = ram[kPlaces + low * 2];
         return (ram[kPlaces + high * 2] & 0xF0u) << 4 | (v & 0x7F) << 1 | v >> 7;
     };
+    // (the scene's: each pixel where it comes out on the screen, turned as the line is, in its colour now)
+    if constexpr (kSplit) {
+        tap->BeginLine(kWidth, kHeight, y - kTop);
+    }
+    auto colourOf = [&](uint16_t dot) {
+        const uint32_t c = dot == 0xFFFF ? 0 : Word(kColours + dot * 2u); // (blue, green, red from the top, four bits each)
+        return 0xFF000000u | (c & 0x00F) * 0x11u | (c & 0x0F0) * 0x110u | (c & 0xF00) * 0x1100u;
+    };
+    auto split = [&](int into, unsigned x, uint16_t dot) {
+        if constexpr (kSplit) {
+            tap->Put(into, static_cast<size_t>(y - kTop) * kWidth + (over ? kWidth - 1 - x : x), colourOf(dot));
+        }
+    };
     auto layer = [&](uint32_t map, const std::vector<uint8_t> &tiles, unsigned colours, unsigned scrollX, unsigned scrollY, bool isFront) {
         const unsigned ty = (static_cast<unsigned>(line) + scrollY) & 511;
         for (unsigned x = 0; x < kWidth;) {
@@ -39,6 +53,7 @@ void SeibuV30::DrawLine(int y, const uint8_t *list) {
                 if (row[px] != kClear) {
                     dots[x] = colour + row[px];
                     front[x] = front[x] || isFront;
+                    split(isFront ? 2 : 0, x, dots[x]);
                 }
             }
         }
@@ -51,7 +66,7 @@ void SeibuV30::DrawLine(int y, const uint8_t *list) {
     }
     if (!(m_control & 8)) {
         // (the first in the list on top: each dot is its first sprite's, whether or not the front layer then hides it)
-        bool taken[kWidth] = {};
+        bool taken[kWidth] = {}, hides[kWidth] = {}; // (hides: the scene's, a sprite over the front layer)
         for (int n = 0; n < 512; n++) {
             const uint8_t *s = list + n * 8;
             const unsigned order = s[5] >> 6;
@@ -72,10 +87,20 @@ void SeibuV30::DrawLine(int y, const uint8_t *list) {
             for (int px = 0; px < 16; px++) {
                 const int x = left + px;
                 const uint8_t pen = row[s[1] & 0x20 ? 15 - px : px];
-                if (x < 0 || x >= kWidth || pen == kClear || taken[x]) {
+                if (x < 0 || x >= kWidth || pen == kClear) {
+                    continue;
+                }
+                if (taken[x]) {
+                    // (the scene keeps what a sprite over the front layer hides of one behind it)
+                    if (kSplit && hides[x] && order == 1) {
+                        split(1, static_cast<unsigned>(x), static_cast<uint16_t>(colour + pen));
+                        hides[x] = false;
+                    }
                     continue;
                 }
                 taken[x] = true;
+                hides[x] = order > 1;
+                split(order > 1 ? 3 : 1, static_cast<unsigned>(x), static_cast<uint16_t>(colour + pen));
                 if (order > 1 || !front[x]) {
                     dots[x] = colour + pen;
                 }
@@ -91,15 +116,18 @@ void SeibuV30::DrawLine(int y, const uint8_t *list) {
             for (int px = 0; px < 8; px++) {
                 if (tile[px] != kClear) {
                     dots[column * 8 + px] = colour + tile[px];
+                    split(4, static_cast<unsigned>(column * 8 + px), dots[column * 8 + px]);
                 }
             }
         }
     }
     for (int x = 0; x < kWidth; x++) {
-        const uint16_t dot = dots[over ? kWidth - 1 - x : x];
-        const uint32_t c = dot == 0xFFFF ? 0 : Word(kColours + dot * 2u); // (blue, green, red from the top, four bits each)
-        out[x] = 0xFF000000u | (c & 0x00F) * 0x11u | (c & 0x0F0) * 0x110u | (c & 0xF00) * 0x1100u;
+        out[x] = colourOf(dots[over ? kWidth - 1 - x : x]);
     }
+}
+
+void SeibuV30::DrawLine(int y, const uint8_t *list) {
+    tap ? ComposeLine<true>(y, list) : ComposeLine<false>(y, list);
 }
 
 void SeibuV30::DrawLinesTo(int line) {

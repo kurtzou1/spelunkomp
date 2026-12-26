@@ -33,6 +33,11 @@ constexpr uint32_t kStage = 0x0C5F7DB0u;         // the stage being played, from
 // Player 1's score: ten digit bytes, the lowest first (as Dai-Fukkatsu's; found 2026-12-22 by RAM dumps of a game)
 constexpr uint32_t kScore1 = 0x0C5F99CCu;
 constexpr int kScoreDigits = 10;
+// 1 (32 bits) while a stage's results are up, 0 otherwise (the attract show too): set by the sequence that plays them
+// (0x0C28FB20, from its globals at 0x0C7D6344) 2 frames before kStage moves on, and 0 again after the items, the hits and
+// the no-miss bonus are paid, so what the score gains in it is still the stage's before. Found 2026-12-24 by RAM dumps
+// of two stages' results against play, then followed each frame through four
+constexpr uint32_t kResults = 0x0C7D636Cu;
 // 1 (32 bits) while player 1's ship is on its way in (and before it is made), 0 once it is the player's: found
 // 2026-11-12 by RAM dumps every 50 frames across a game's start, the stick moving the ship once it turned 0 (the word at
 // +0xE4 of the ship's block, used before, stays 0x100 all through)

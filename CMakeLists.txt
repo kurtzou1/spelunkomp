@@ -456,6 +456,8 @@ add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp m
 # The Z80 interpreter's self-test (tests/z80_test.cpp: R's top bit kept while its low seven bits count): built only
 # when asked for
 add_executable(z80-test EXCLUDE_FROM_ALL tests/z80_test.cpp machine/z80.cpp)
+# Every opcode of the V30 with the chip's clocks (tests/v30_times_test.cpp): built only when asked for
+add_executable(v30-times-test EXCLUDE_FROM_ALL tests/v30_times_test.cpp machine/v30.cpp)
 # The SH-3's unknown on-chip registers kept by address (tests/sh3_test.cpp): built only when asked for
 add_executable(sh3-test EXCLUDE_FROM_ALL tests/sh3_test.cpp)
 target_link_libraries(sh3-test PRIVATE ${P}machine)
@@ -478,6 +480,8 @@ add_executable(ymz770-keep-test EXCLUDE_FROM_ALL tests/ymz770_keep_test.cpp mach
 # The CV1000 sound chip's exact sample clock across phrase rate changes (tests/ymz770_clock_test.cpp): built only when
 # asked for
 add_executable(ymz770-clock-test EXCLUDE_FROM_ALL tests/ymz770_clock_test.cpp machine/ymz770.cpp machine/amm_decoder.cpp)
+# The PGM sound chip's reset while it runs (tests/ics2115_reset_test.cpp): built only when asked for
+add_executable(ics2115-reset-test EXCLUDE_FROM_ALL tests/ics2115_reset_test.cpp machine/ics2115.cpp)
 # A set checked as the launcher checks it (tests/romset_test.cpp; tools/check_split_sets.sh runs it): built only when
 # asked for
 add_executable(romset-test EXCLUDE_FROM_ALL tests/romset_test.cpp)
@@ -491,9 +495,11 @@ add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.
 add_executable(stage-scores-test EXCLUDE_FROM_ALL tests/stage_scores_test.cpp)
 # The player's bests kept from them (tests/stage_bests_test.cpp, port/stage_bests.h): built only when asked for
 add_executable(stage-bests-test EXCLUDE_FROM_ALL tests/stage_bests_test.cpp)
+# Window place and size kept (tests/window_geometry_test.cpp, port/window_geometry.h): built only when asked for
+add_executable(window-geometry-test EXCLUDE_FROM_ALL tests/window_geometry_test.cpp)
 set(SPELUNK_TESTS spelunk-headless arm7-test bfi-test m68k-test z80-test sh3-test auto-ahead-test save-file-test
-    early-frame-test list-pace-test ymz770-keep-test ymz770-clock-test romset-test run-ahead-settings-test
-    side-preference-test stage-scores-test stage-bests-test)
+    early-frame-test list-pace-test ymz770-keep-test ymz770-clock-test ics2115-reset-test romset-test
+    run-ahead-settings-test side-preference-test stage-scores-test stage-bests-test window-geometry-test)
 if(SDL3_FOUND)
   # Rapid shot controls and Autofire (tests/rapid_shot_test.cpp): built only when asked for
   add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)

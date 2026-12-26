@@ -23,6 +23,9 @@ constexpr int kStages = 10;
 // frame's is (a long), and its count less one (0AE5A adds an object's boxes)
 constexpr uint32_t kSideList = 0x1036E2, kSideCount = 0x103F62;
 constexpr uint32_t kPlayer1 = 0x1012AA, kPlayer2 = 0x1013AA;
+// The ship's place in its record: two words in 128ths of a pixel, the picture's first at 96 and 136 (found 2026-12-23: the
+// stick held each way, and its box beside them)
+constexpr int kShipAlong = 0x08, kShipAcross = 0x0A, kPictureAlong = 0x3000, kPictureAcross = 0x4400;
 // The enemies' and bullets' records of 0x20 bytes (the larger ones before them: 1006AA, 10070A...)
 constexpr uint32_t kObjects = 0x100D0A, kObjectsEnd = 0x1012AA;
 constexpr uint32_t kBoxTables = 0x05397A;

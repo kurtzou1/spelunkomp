@@ -161,10 +161,14 @@ void Gp9001::LatchSprites() {
     std::memcpy(spriteBuffer.data(), vram.data() + 0x1800, 0x400 * 2);
 }
 
-void Gp9001::Draw(uint32_t *out) const {
+void Gp9001::Draw(uint32_t *out, SceneTap *tap) const {
     static thread_local std::vector<uint16_t> pens;
     pens.resize(kWidth * kHeight);
-    DrawPens(pens.data());
+    if (tap) {
+        tap->Begin(kWidth, kHeight);
+        tap->palette = palette;
+    }
+    DrawPens(pens.data(), tap);
     Colours(pens.data(), palette.data(), out, bulletTint);
 }
 
@@ -182,7 +186,8 @@ void Gp9001::Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *ou
     }
 }
 
-void Gp9001::DrawPens(uint16_t *pens) const {
+template <bool kSplit>
+void Gp9001::ComposePens(uint16_t *pens, SceneTap *tap, int base, int step, int16_t *front) const {
     // The picture as palette entries and the priority each pixel was drawn with (MAME's: entry 0 and 0 to begin)
     static thread_local std::vector<uint8_t> pri;
     std::fill(pens, pens + kWidth * kHeight, 0);
@@ -216,9 +221,17 @@ void Gp9001::DrawPens(uint16_t *pens) const {
                 }
                 const uint8_t p = static_cast<uint8_t>((attributes >> 8) & 0x0E);
                 const size_t at = static_cast<size_t>(y) * kWidth + x;
+                const uint16_t pen = static_cast<uint16_t>(((attributes & 0x7F) << 4) | pixel);
+                const int into = base + step * (p * 4 + layer);
+                if constexpr (kSplit) {
+                    tap->Put(into, at, pen);
+                }
                 if (p >= pri[at]) {
-                    pens[at] = static_cast<uint16_t>(((attributes & 0x7F) << 4) | pixel);
+                    pens[at] = pen;
                     pri[at] = p;
+                    if (kSplit && front) {
+                        front[at] = static_cast<int16_t>(into);
+                    }
                 }
             }
         }
@@ -307,9 +320,16 @@ void Gp9001::DrawPens(uint16_t *pens) const {
                                 }
                                 const size_t at = static_cast<size_t>(y) * kWidth + x;
                                 const uint8_t pixel = src[yy * 8 + xx];
+                                const int into = base + step * (priority * 4 + 3);
+                                if (kSplit && (pixel & 15)) {
+                                    tap->Put(into, at, bullet | (colour << 4) | pixel);
+                                }
                                 if (priority >= pri[at] && (pixel & 15)) {
                                     pens[at] = static_cast<uint16_t>(bullet | (colour << 4) | pixel);
                                     pri[at] = priority;
+                                    if (kSplit && front) {
+                                        front[at] = static_cast<int16_t>(into);
+                                    }
                                 }
                             }
                         }
@@ -343,12 +363,23 @@ void Gp9001::DrawPens(uint16_t *pens) const {
                 }
                 const uint8_t pixel = textPixels[tile * 64 + (row & 7) * 8 + (rx & 7)];
                 if (pixel & 15) {
-                    pens[static_cast<size_t>(y) * kWidth + x] = static_cast<uint16_t>(0x400 + ((entry >> 10) << 4) + pixel);
+                    const size_t at = static_cast<size_t>(y) * kWidth + x;
+                    pens[at] = static_cast<uint16_t>(0x400 + ((entry >> 10) << 4) + pixel);
+                    if constexpr (kSplit) {
+                        tap->Put(kSplitText, at, pens[at]);
+                    }
+                    if (kSplit && front) {
+                        front[at] = kSplitText;
+                    }
                 }
             }
         }
     }
 
+}
+
+void Gp9001::DrawPens(uint16_t *pens, SceneTap *tap, int base, int step, int16_t *front) const {
+    tap ? ComposePens<true>(pens, tap, base, step, front) : ComposePens<false>(pens, tap, base, step, front);
 }
 
 void Gp9001::Serialize(Archive &ar) {

@@ -13,10 +13,14 @@ constexpr uint32_t kCredits = 0x100393;
 
 // ---- The score by stage (found 2026-12-22 by RAM dumps of the attract show and of a long game continued) ----
 // Player 1's score (a BCD long), player 1's state (a byte: 4 in the game, its continue offer too; 0 choosing the ship,
-// 0x80 and up through the attract show and at the title) and the stages played (a byte: 0 the first, 1 from the second;
-// 0 all through the attract show)
-constexpr uint32_t kScore1 = 0x100496, kPlayer1State = 0x10049F, kStagesPlayed = 0x100247;
-constexpr int kStages = 12; // (six stages, and the second loop's)
+// 0x80 and up through the attract show and at the title)
+constexpr uint32_t kScore1 = 0x100496, kPlayer1State = 0x10049F;
+// The stage (a word: 0 the first, 6 the seventh and last; 8 to 11 the attract show's demonstrations) and the loops done
+// (a word): the code at 0027FA adds one to the stage as the next one is set up, after its clear, and at 7 puts it back to
+// 0 and adds one to the loops; a new game clears both. (Found 2026-12-24, a game played with its ships kept. The byte at
+// 100247, taken for the stage before, is only 1 from the second stage on, and stays so in the next game.)
+constexpr uint32_t kStage = 0x1004E4, kLoop = 0x1004E6;
+constexpr int kStages = 7;
 
 // ---- Hit boxes (runtime/raizing_boxes.h; found 2026-12-16 in the game's tests) ----
 // The players' side's list (FDFC empties it, FE10 adds an object's boxes): its entries, and their count less one

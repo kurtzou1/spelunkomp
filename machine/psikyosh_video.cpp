@@ -123,7 +123,8 @@ void PsikyoSh::LatchSprites() {
     }
 }
 
-void PsikyoSh::Draw() {
+template <bool kSplit>
+void PsikyoSh::Compose() {
     std::fill(m_z.begin(), m_z.end(), 0);
     // The lines' fill colours (the screen cleared)
     const uint32_t bank = Reg(7) >> 24;
@@ -131,17 +132,26 @@ void PsikyoSh::Draw() {
         const uint32_t c = bank > 0x1F ? 0 : VideoLong(bank * 0x800 + y * 4) >> 8;
         std::fill_n(&m_picture[y * kWidth], kWidth, c);
     }
+    if constexpr (kSplit) {
+        tap->Begin(kWidth, kHeight);
+        tap->backdrop = m_picture[0];
+    }
     for (int priority = 0; priority < 8; priority++) {
-        DrawSprites(priority);
+        DrawSprites<kSplit>(priority);
         for (int layer = 0; layer < 4; layer++) {
             if ((Reg(7) << (4 * layer)) & 0x8000) {
-                DrawLayer(layer, priority);
+                DrawLayer<kSplit>(layer, priority);
             }
         }
-        PostBlend(priority);
+        PostBlend<kSplit>(priority);
     }
 }
 
+void PsikyoSh::Draw() {
+    tap ? Compose<true>() : Compose<false>();
+}
+
+template <bool kSplit>
 void PsikyoSh::PostBlend(int priority) {
     if (static_cast<int>(Reg(2) & 15) != priority) {
         return;
@@ -155,14 +165,31 @@ void PsikyoSh::PostBlend(int priority) {
         uint32_t *line = &m_picture[y * kWidth];
         if (c & 0x80) {
             std::fill_n(line, kWidth, c >> 8);
+            // (a line made one colour is a layer of its own; a blend goes into what it falls on)
+            for (int x = 0; tap && x < kWidth; x++) {
+                tap->Put(priority * 6 + 5, static_cast<size_t>(y) * kWidth + x, c >> 8);
+            }
         } else if (c & 0x7F) {
             for (int x = 0; x < kWidth; x++) {
                 line[x] = AlphaBlend(line[x], c >> 8, (c & 0x7F) << 1);
+            }
+            // (a fade: what the layers below have where they are covered fades with the rest)
+            for (int n = 0; kSplit && tap && n < priority * 6 + 5; n++) {
+                if (tap->layers[n].size() != m_picture.size()) {
+                    continue;
+                }
+                uint32_t *own = &tap->layers[n][static_cast<size_t>(y) * kWidth];
+                for (int x = 0; x < kWidth; x++) {
+                    if (own[x] >> 24) {
+                        own[x] = 0xFF000000u | AlphaBlend(own[x], c >> 8, (c & 0x7F) << 1);
+                    }
+                }
             }
         }
     }
 }
 
+template <bool kSplit>
 void PsikyoSh::DrawLayer(int layer, int priority) {
     const uint32_t r6 = Reg(6) << (8 * layer), r7 = Reg(7) << (4 * layer);
     const uint32_t lineBank = (r6 & 0x7F000000) >> 24;
@@ -203,6 +230,9 @@ void PsikyoSh::DrawLayer(int layer, int priority) {
             }
             const uint32_t colour = Pen(((data >> 24) * 16 + pix) & 0xFFF);
             const uint32_t level = alphaMap ? kAlpha.v[pix] : alpha;
+            if (kSplit && level > 0) {
+                tap->Put(priority * 6 + 1 + layer, static_cast<size_t>(y) * kWidth + x, colour);
+            }
             if (level == 0xFF) {
                 dst[x] = colour;
             } else if (level > 0) {
@@ -212,6 +242,7 @@ void PsikyoSh::DrawLayer(int layer, int priority) {
     }
 }
 
+template <bool kSplit>
 void PsikyoSh::DrawSprites(int priority) {
     const uint32_t r0 = Reg(0), r1 = Reg(1), r2 = Reg(2);
     const uint8_t alphaRegs[8] = {static_cast<uint8_t>(r0 >> 24), static_cast<uint8_t>(r0 >> 16), static_cast<uint8_t>(r0 >> 8),
@@ -229,13 +260,17 @@ void PsikyoSh::DrawSprites(int priority) {
         }
         const uint8_t a = alphaRegs[s.alpha];
         const int alpha = (a & 0x80) ? -1 : static_cast<int>(Pal6(0x3F - (a & 0x3F)));
-        DrawSprite(s, alpha, zoomX, zoomY, static_cast<uint16_t>(i));
+        if constexpr (kSplit) {
+            m_splitPriority = priority;
+        }
+        DrawSprite<kSplit>(s, alpha, zoomX, zoomY, static_cast<uint16_t>(i));
     }
 }
 
 // A sprite of `wide` x `high` tiles (the tile numbers counting across, then down), put together unflipped, then drawn
 // scaled by the zoom table's slopes (.10 fixed point, 0x400 the tile's own size) and flipped. A pixel is drawn where
 // the sprite's order in the list is not below the one drawn there (with z 0: always)
+template <bool kSplit>
 void PsikyoSh::DrawSprite(const Sprite &s, int alpha, uint32_t zoomX, uint32_t zoomY, uint16_t z) {
     const int w = s.wide * 16, h = s.high * 16;
     for (int ty = 0; ty < s.high; ty++) {
@@ -281,6 +316,9 @@ void PsikyoSh::DrawSprite(const Sprite &s, int alpha, uint32_t zoomX, uint32_t z
                 continue;
             }
             const uint32_t colour = Pen(base + pix);
+            if (kSplit && (alpha > 0 || (alpha < 0 && kAlpha.v[pix]))) { // (not where it is wholly seen through)
+                tap->Put(m_splitPriority * 6, static_cast<size_t>(y) * kWidth + x, colour);
+            }
             if (alpha == 0xFF) {
                 dst[x] = colour;
             } else if (alpha >= 0) {

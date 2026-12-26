@@ -28,10 +28,31 @@ constexpr uint32_t kStageBegins = 0xF0DBEE;
 constexpr uint32_t kPlayer1 = 0x16C, kPlayerSize = 0x40;
 constexpr uint32_t kX = 0x02, kY = 0x06;  // (16-bit words, the ship's place)
 constexpr uint32_t kShipsOffset = 0x0A;   // (a byte: the ship flown counted in it; 0, the game is over)
-constexpr uint32_t kStateOffset = 0x0F;   // (a byte: 2 while the ship flies, 1 hit, 3 lost)
+constexpr uint32_t kStateOffset = 0x0F;   // (a byte: 2 as the ship comes in, 1 while it flies, 3 lost; 0 none)
 constexpr uint32_t kSafeOffset = 0x10;    // (a byte: the frames the ship is out of harm for, 179 as it comes in)
 constexpr uint32_t kBombsOffset = 0x1C;   // (a byte: 2 with each ship)
-constexpr uint8_t kFlying = 2;
+constexpr uint8_t kFlying = 1, kComingIn = 2;
+
+// --- Touch movement 1:1 (game.cpp) ---
+// The ship's place is two 16.16 numbers, at +0 along (up the picture stood up) and +4 across (kX and kY: their whole
+// pixels). A ship coming in flies in by itself while kSafeOffset is kSteeredFrom or more (F0F18C), then the stick steers
+// it (F0EC9F): a step from one of two tables of 16 (16.16 numbers, along and across) for each of the four ships
+// (kKindOffset, 0-3: the pointers to them at kStepsAlong and kStepsAcross), by the stick: bits 3-2 along (01 up, 10
+// down, 11 not), bits 1-0 across (01 left, 10 right, 11 not). Pushed along at an edge (the place exactly that), no step
+// along; across, no step if kBandStep pixels would take its whole pixel out of kBandAcross from the view (kCamera, as
+// it is moved before the step), whichever the ship. After the step a place past the edges (its whole pixel) is put at
+// them: along kAlongEdges (kAlongLeastKind3 the least for ship 3), across kAcrossEdges
+constexpr uint32_t kKindOffset = 0x08;
+constexpr uint8_t kSteeredFrom = 0x82;
+constexpr uint32_t kStepsAlong = 0xF63470, kStepsAcross = 0xF63480;
+constexpr int kAlongEdges[2] = {32, 296}, kAlongLeastKind3 = 24, kAcrossEdges[2] = {16, 304};
+constexpr int kBandAcross[2] = {14, 226}, kBandStep = 3;
+// The view across (kCamera): each frame (F3870C), before the players' ships move (kShipsMove: the main loops' calls of
+// F0EB0C, each just after the view's), it moves toward a goal player 1's ship sets (player 1 alone in the game: the
+// word kViewGoals has for the ship's whole pixel across), an eighth of the way (down: at least a line), at most 4
+// lines, the last 7 or less at once (F38A17)
+constexpr uint32_t kShipsMove[] = {0xF08593, 0xF0E3D7, 0xF0E5FA, 0xF3E1BF, 0xF3E26A, 0xF3E39E};
+constexpr uint32_t kViewGoals = 0xCBD205;
 
 // The collisions with the ship (F3974D or F3976C, a frame): each player's, F397B1 player 1's and F397FC player 2's,
 // tests the ship against the enemies (F39847: their boxes; a ship out of harm skips it, F39931) and the bullets and

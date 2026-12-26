@@ -103,4 +103,28 @@ constexpr uint32_t kBeeStorm = 0x813DA6, kBeeStormOn = 0x813DAA;
 // of frames at 80ED38 is the one it last saw (kept at 80EE54). The headless runner's --spin 149DCE counts its rounds.
 // D01F12 (shared RAM): a count of frames in which no enemy makes a bullet (180 after a ship is lost: 150C08).
 
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt; found 2026-12-22 in the ship's routine, 150C34) ---
+// A ship's record: its speeds, in 256ths of a pixel a frame (+0x20 along, +0x22 along on a diagonal, +0x24 across on a
+// diagonal, +0x26 across); the steps' fractions (+0x34 along, +0x36 across: a step is the whole of the fraction and the
+// speed, as C divides, and the rest is kept while the stick is held); and +0xC2 (2: the ship flown down by itself)
+constexpr int kShipSpeedAlong = 0x20, kShipSpeedAlongAside = 0x22, kShipSpeedAcrossAside = 0x24, kShipSpeedAcross = 0x26;
+constexpr int kShipFractionAlong = 0x34, kShipFractionAcross = 0x36;
+constexpr int kShipFlownDown = 0xC2;
+// The stick's edges: a step ends at them, and is not taken from one (along 0x20 to 0x180, across 3 to 0xDC)
+constexpr int kAlongEdges[2] = {0x20, 0x180}, kAcrossEdges[2] = {3, 0xDC};
+// The view across (a word, 0 to 76), as it follows player 1's ship (14CC62): each frame it moves a pixel toward its
+// goal (kViewGoal: set each frame the ship takes a step of its own across, from where the step ends, 15225C), and
+// kViewShift is what that moves the ship and its shots by in the picture, the frame after, before the ship's own step
+// (-1, 0 or 1; 150C3C)
+constexpr uint32_t kView = 0x80EFC0, kViewGoal = 0x80EFC2, kViewShift = 0x80EFD4;
+// The players in (a word: 1, player 1 alone; with both, the view follows them otherwise, 152336)
+constexpr uint32_t kPlayersIn = 0x812866;
+// The controls as the game takes them each frame (144746, 1446B0 for each): 4 bytes each from kControls, +0 the state
+// (0 up, 1 held, 2 let go this frame) and +2 the frames held (a word, kept the frame it is let go: so a direction let
+// go is still taken the frame after, 15041A). Player 1's stick (up, down, left, right) is the 2nd to the 5th
+constexpr uint32_t kControls = 0x8088EA;
+constexpr int kControlSize = 4, kStickControls[2] = {1, 4};
+// The view's own pan (a word: not 0, the view moves by it, the ship not with it; 14CCDC)
+constexpr uint32_t kViewPan = 0x80EFC4;
+
 } // namespace spelunk::ddp2

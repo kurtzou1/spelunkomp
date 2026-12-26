@@ -45,6 +45,18 @@ constexpr uint32_t kPlayer1 = 0x0B83, kPlayerSize = 0x26, kShipsOffset = 2, kBom
 // The first ship's object, and the objects' size: its first byte is 0 when it is not there
 constexpr uint32_t kShip1 = 0x11BA, kObjectSize = 0x70;
 
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt; found 2026-12-24) ---
+// Each frame, once the view has moved, a ship flown by a player (F6A9C, its object in BP) goes up with the scroll, then by
+// the stick (F6B7E), and is kept within the edges, from the view's corner. kStepTaken is where the stick's step has been
+// added and the edges are still to be seen to. Its place in its object: whole pixels and, for each, the sixteenths left over
+constexpr uint32_t kStepTaken = 0xF6AB4;
+// Just before it (F6A54) the game reads the player's controls, from the port itself: the view has moved by then, by
+// kMovedAcross and kMovedAlong (words)
+constexpr uint32_t kControlsRead = 0xF6A5E, kMovedAcross = 0x0D50, kMovedAlong = 0x0D52;
+constexpr uint32_t kAcrossOffset = 2, kUpOffset = 4, kAcrossFraction = 0x38, kUpFraction = 0x3A;
+constexpr int kAcrossEdges[2] = {0x1C, 0xE4}, kUpEdges[2] = {0x10, 0xE8};
+constexpr int kBoxBelow = 7; // (the middle of its box is this far below its place)
+
 // --- The collisions: the sub CPU's work ---
 // The main CPU sends it lists of the objects by kind every other frame, and it tests one list against another (FC87C) and
 // sends them back. Two of its routines are used only for a ship: against what flies, and against the bullets. Each ends in

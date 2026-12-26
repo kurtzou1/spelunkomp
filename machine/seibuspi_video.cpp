@@ -268,8 +268,11 @@ void SeibuSpi::Blend(uint32_t &dest, uint32_t pen) const {
     }
 }
 
+template <bool kSplit>
 void SeibuSpi::DrawSprites() {
     std::fill(m_spriteLine.begin(), m_spriteLine.end(), 0xFFFF);
+    // (the scene's layer for each sprite priority, numbered as Compose draws them)
+    const int layerOf[4] = {2, (m_layerEnable | layersOff) & 4 ? 6 : 4, 7, 9};
     auto word = [&](int k) { return static_cast<uint32_t>((m_spriteRam[k >> 1] >> ((k & 1) * 16)) & 0xFFFF); };
     for (int i = 0x800 - 4; i >= 0; i -= 4) {
         uint32_t code = word(i + 1);
@@ -306,7 +309,18 @@ void SeibuSpi::DrawSprites() {
                         }
                         const uint8_t pix = row[flipX ? 15 - px : px];
                         if (pix != 63) {
-                            m_spriteLine[static_cast<size_t>(yy) * kWidth + xx] = static_cast<uint16_t>(base + pix);
+                            const size_t at = static_cast<size_t>(yy) * kWidth + xx;
+                            // (the scene keeps what one sprite hides of another whose layer is under it, and nothing of
+                            // any whose layer is over it: the line has one sprite a pixel)
+                            if constexpr (kSplit) {
+                                for (uint32_t over = pri + 1; over < 4 && m_spriteLine[at] != 0xFFFF; over++) {
+                                    if (!tap->layers[layerOf[over]].empty()) {
+                                        tap->layers[layerOf[over]][at] = 0;
+                                    }
+                                }
+                                tap->Put(layerOf[pri], at, m_pens[((base + pix) & 0x3FFF) % 6144]);
+                            }
+                            m_spriteLine[at] = static_cast<uint16_t>(base + pix);
                         }
                     }
                 }
@@ -315,6 +329,7 @@ void SeibuSpi::DrawSprites() {
     }
 }
 
+template <bool kSplit>
 void SeibuSpi::BlendSprites(int priority) {
     if ((m_layerEnable | layersOff) & 0x10) {
         return;
@@ -324,11 +339,15 @@ void SeibuSpi::BlendSprites(int priority) {
         const uint16_t pen = m_spriteLine[i];
         if ((pen & 0xC000u) == want && pen != 0xFFFF) {
             Blend(m_picture[i], pen & ~0xC000u);
+            if constexpr (kSplit) {
+                tap->Put(m_splitAs, i, m_pens[(pen & ~0xC000u) % 6144]);
+            }
         }
     }
 }
 
 // layer 0 back, 1 middle, 2 fore, 3 text
+template <bool kSplit>
 void SeibuSpi::DrawLayer(int layer, bool opaque) {
     if (layer == 3) {
         for (int y = 0; y < kHeight; y++) {
@@ -339,6 +358,9 @@ void SeibuSpi::DrawLayer(int layer, bool opaque) {
                 const uint8_t pix = m_textPix[(t & 0xFFF) * 64 + (py & 7) * 8 + (px & 7)];
                 if (pix != 31) {
                     Blend(m_picture[static_cast<size_t>(y) * kWidth + x], 5632 + ((t >> 12) & 0xF) * 32 + pix);
+                    if constexpr (kSplit) {
+                        tap->Put(m_splitAs, static_cast<size_t>(y) * kWidth + x, m_pens[(5632 + ((t >> 12) & 0xF) * 32 + pix) % 6144]);
+                    }
                 }
             }
         }
@@ -371,43 +393,79 @@ void SeibuSpi::DrawLayer(int layer, bool opaque) {
             const uint8_t pix = m_tilePix[static_cast<size_t>(code & 0x7FFF) * 256 + (py & 15) * 16 + (px & 15)];
             if (pix != 63 || opaque) {
                 Blend(m_picture[static_cast<size_t>(y) * kWidth + x], 4096 + (((t >> 13) & 7) + colourBase) * 64 + pix);
+                // (the scene's: a solid draw's clear pen apart, and nothing else of one that is drawn again over the sprites)
+                if constexpr (kSplit) {
+                    if (pix == 63) {
+                        tap->Put(kSplitFill, static_cast<size_t>(y) * kWidth + x,
+                                 m_pens[(4096 + (((t >> 13) & 7) + colourBase) * 64 + pix) % 6144]);
+                    } else if (m_splitAs != kSplitFill) {
+                        tap->Put(m_splitAs, static_cast<size_t>(y) * kWidth + x,
+                                 m_pens[(4096 + (((t >> 13) & 7) + colourBase) * 64 + pix) % 6144]);
+                    }
+                }
             }
         }
     }
 }
 
-void SeibuSpi::Draw() {
+template <bool kSplit>
+void SeibuSpi::Compose() {
     const uint32_t enable = m_layerEnable | layersOff;
-    if (!(enable & 0x10)) {
-        DrawSprites();
+    if constexpr (kSplit) {
+        tap->Begin(kWidth, kHeight);
+        tap->backdrop = 0;
     }
+    if (!(enable & 0x10)) {
+        DrawSprites<kSplit>();
+    }
+    // (each draw's number in the tap, m_splitAs, in the order they are made; the back's clear pen apart)
+    auto as = [&](int number) {
+        if constexpr (kSplit) {
+            m_splitAs = number;
+        }
+    };
+    const bool again = (enable & 0x15) == 0;
     if (enable & 1) {
         std::fill(m_picture.begin(), m_picture.end(), 0);
     } else {
-        DrawLayer(0, true);
+        as(again ? kSplitFill : 1);
+        DrawLayer<kSplit>(0, true);
     }
-    BlendSprites(0);
+    as(2);
+    BlendSprites<kSplit>(0);
     // (with the fore layer on, the priority 0 sprites go behind the back layer)
-    if ((enable & 0x15) == 0) {
-        DrawLayer(0, false);
+    if (again) {
+        as(3);
+        DrawLayer<kSplit>(0, false);
     }
+    as(4);
     if (!(enable & 4)) {
-        BlendSprites(1);
+        BlendSprites<kSplit>(1);
     }
+    as(5);
     if (!(enable & 2)) {
-        DrawLayer(1, false);
+        DrawLayer<kSplit>(1, false);
     }
+    as(6);
     if (enable & 4) {
-        BlendSprites(1);
+        BlendSprites<kSplit>(1);
     }
-    BlendSprites(2);
+    as(7);
+    BlendSprites<kSplit>(2);
+    as(8);
     if (!(enable & 4)) {
-        DrawLayer(2, false);
+        DrawLayer<kSplit>(2, false);
     }
-    BlendSprites(3);
+    as(9);
+    BlendSprites<kSplit>(3);
+    as(10);
     if (!(enable & 8)) {
-        DrawLayer(3, false);
+        DrawLayer<kSplit>(3, false);
     }
+}
+
+void SeibuSpi::Draw() {
+    tap ? Compose<true>() : Compose<false>();
 }
 
 } // namespace spelunk

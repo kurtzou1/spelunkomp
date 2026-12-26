@@ -3,6 +3,10 @@
 // Cyvern: The Dragon Weapons — free play, stage select, boss skip, training features and hit boxes.
 #include "cyvern.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
 namespace spelunk {
 
 namespace {
@@ -143,6 +147,94 @@ void HitBoxes(const Board &b, std::vector<HitBox> &out) {
         }
     }
 }
+
+int32_t RamS32(const Board &b, uint32_t a) {
+    return static_cast<int32_t>(Ram32(b, a));
+}
+// Touch movement 1:1. Player 1's ship steered by the player: player 1 alone in, its object there, in a state steered by
+// the stick, and in the picture (not as a stage's camera is set anew, a frame before the ship's next state)
+bool Steered(const Board &b) {
+    using namespace cyvern;
+    const auto in = [&](uint32_t a) { return Ram8(b, a) == 1 || Ram8(b, a) == 5; };
+    const uint32_t state = Ram32(b, kShipP1 + kShipState) >> 16;
+    const auto within = [&](uint32_t field, uint32_t camera, float most) {
+        const float at = static_cast<float>(RamS32(b, kShipP1 + field) - RamS32(b, kEngine + camera)) / 65536.0f;
+        return at > -32.0f && at < most + 32.0f;
+    };
+    return Ram32(b, kStateP1) == 1 && Ram32(b, kStateP2) != 1 && in(kCameraP1) && !in(kCameraP2) && Ram32(b, kShipP1 + 0x10) != 0 &&
+           state % 4 == 0 && state / 4 < 32 && ((kStatesSteered >> (state / 4)) & 1) && within(kFieldAlong, kCameraAlong, 320) &&
+           within(kFieldAcross, kCameraAcross, 240);
+}
+// Whether the camera's script, at its step, follows the ship across
+bool Following(const Board &b) {
+    using namespace cyvern;
+    const uint32_t script = Ram32(b, kScript), step = Ram32(b, kScriptStep);
+    return script < 6 && step % 4 == 0 && step / 4 < 32 && ((kFollowing[script] >> (step / 4)) & 1);
+}
+// Where the camera, following, comes to rest with the ship `across` in the field (0x04030788)
+int32_t Rest(const Board &b, int32_t across) {
+    using namespace cyvern;
+    const int32_t middle = RamS32(b, kCameraMiddle);
+    return ((across - middle) >> 2) + middle - kCameraLess;
+}
+// Player 1's ship's place (Game::shipAt), in the board's picture (on its side: x along, y across)
+bool ShipAt(const Board &b, float &x, float &y) {
+    using namespace cyvern;
+    if (!Steered(b)) {
+        return false;
+    }
+    x = static_cast<float>(RamS32(b, kShipP1 + kFieldAlong) - RamS32(b, kEngine + kCameraAlong)) / 65536.0f;
+    y = static_cast<float>(RamS32(b, kShipP1 + kFieldAcross) - RamS32(b, kEngine + kCameraAcross)) / 65536.0f;
+    return true;
+}
+// Touch movement 1:1 (Game::moveShip): player 1's ship put where (x, y) is in the picture, within the steering's edges.
+// While the camera follows the ship, a frame behind and at most a pixel a frame, it is put as well: where it rests
+// with the ship after the frame's step (the stick held as the port holds it: towards a place further than a step,
+// otherwise as the frame before), so that it holds still and the ship stays where it was put in the picture
+bool MoveShip(Board &b, float &x, float &y, bool put) {
+    using namespace cyvern;
+    if (!Steered(b)) {
+        return false;
+    }
+    const int32_t cameraAcross = RamS32(b, kEngine + kCameraAcross), cameraAlong = RamS32(b, kEngine + kCameraAlong);
+    const auto fixed = [](float f) { return static_cast<int32_t>(std::lround(f * 65536.0f)); };
+    const int32_t along = cameraAlong + fixed(std::clamp(x, kAlongEdges[0], kAlongEdges[1]));
+    int32_t across = cameraAcross + fixed(std::clamp(y, kAcrossEdges[0], kAcrossEdges[1])), camera = cameraAcross;
+    if (Following(b)) {
+        int32_t step = 0;
+        if (put) {
+            float nowX = 0, nowY = 0;
+            ShipAt(b, nowX, nowY);
+            const int32_t before = RamS32(b, kStepAcross);
+            const float least = static_cast<float>(kDiagonal) / 65536.0f - 0.5f, way = y - nowY;
+            const int ways = way >= least ? 1 : way <= -least ? -1 : (before > 0) - (before < 0);
+            const bool diagonal = std::fabs(x - nowX) >= least || std::abs(before) == kDiagonal;
+            step = ways * (diagonal ? kDiagonal : kStraight);
+        }
+        // (the place after the step, and the camera resting there: of those near, the one leaving the ship where it was
+        // asked to be in the picture)
+        const int32_t middle = RamS32(b, kCameraMiddle), asked = across - cameraAcross + step;
+        const int32_t guess = middle + static_cast<int32_t>((static_cast<int64_t>(asked) - kCameraLess) * 4 / 3);
+        int32_t after = guess;
+        for (int32_t u = guess - 4; u <= guess + 4; u++) {
+            if (std::abs(u - Rest(b, u) - asked) < std::abs(after - Rest(b, after) - asked)) {
+                after = u;
+            }
+        }
+        camera = Rest(b, after);
+        across = after - step;
+    }
+    x = static_cast<float>(along - cameraAlong) / 65536.0f;
+    y = static_cast<float>(across - camera) / 65536.0f;
+    if (put) {
+        WriteRam32(b, kShipP1 + kFieldAcross, static_cast<uint32_t>(across));
+        WriteRam32(b, kShipP1 + kFieldAlong, static_cast<uint32_t>(along));
+        if (camera != cameraAcross) {
+            WriteRam32(b, kEngine + kCameraAcross, static_cast<uint32_t>(camera));
+        }
+    }
+    return true;
+}
 } // namespace
 
 const Game &ThisGame() {
@@ -177,6 +269,8 @@ const Game &ThisGame() {
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Ram32(board, kScore1)) : -1; };
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Ram32(board, kStage)) - 1 : -1; };
         g.stageNames = f.stages;
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

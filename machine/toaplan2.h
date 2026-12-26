@@ -38,6 +38,7 @@
 #include "eeprom93c46.h"
 #include "gp9001.h"
 #include "inputs.h"
+#include "scene_tap.h"
 #include "m68k.h"
 
 #include <cstdio>
@@ -129,6 +130,8 @@ public:
         std::memcpy(out, m_picture.data(), m_picture.size() * 4);
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // One frame less (Input latency): the sprite list copied as the frame ends, just before the picture, not as it
     // begins: the list the game has just written shown a frame sooner, nothing the game sees changed
     bool oneFrameLess = false;
@@ -138,6 +141,11 @@ public:
     uint64_t StateHashPart(uint32_t part, uint32_t parts) const;
     void Serialize(Archive &ar);
     void Redraw();
+    // The scene export's: how many video chips' layers the tap's numbers hold, and how (1: one; 2: Dogyuun's two, one
+    // over the other; 3: Batsugun's two, in turns)
+    int SplitChips() const {
+        return !m_batsugun || m_vfive ? 1 : m_dogyuun ? 2 : 3;
+    }
     void KeepNow(bool exact = false, int which = 0);
     void PutBack(int which = 0);
     struct Aside {

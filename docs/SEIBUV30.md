@@ -41,6 +41,28 @@ sprites are copied for the picture then. That one copy, and not two, is what put
 ground: the places the game gives them agree with the layers' in 97% of the frames measured, and in half with a frame
 more or less.
 
+## Measured against the FPGA core
+
+2026-12-24: the two CPU boards of rmonic79's Arcade-Raiden_MiSTer (v1.8, commit 28cd62a) run in Verilator with the same program
+and the same controls as the port, and the RAM of both kept each frame. Its V30 is Martin Donlon's `ucore`, made from the
+chip's microcode and checked against real ones. `tools/reference/raiden`: `build.sh` makes it, `sim.cpp` says how it is run,
+`compare.py` compares.
+
+- **The CPUs keep time with the core's.** In stage 1 (1,900 frames from power-on, 1,200 of them made-up play), each of the 864
+  orders the main CPU gives the sub one is the same, and within 42 clocks of the core's (a frame is 167,680).
+- **Frames the game skips.** Neither side ever runs out of time: the main CPU is done after 49 to 64% of a frame (stages 1, 3, 5
+  and 8), 79% at most. But the program locks its frame's work out for moments (0428) while it changes its lists, and an
+  interrupt that lands in one skips that frame. Which frames depends on the last few clocks, so from the first one on the two sides
+  are apart, in stages 3, 5 and 8 here. How often is what compares: the core 10 in 5,200 frames (0.19%), the port 83 in
+  51,960 (0.16%). At the changes of a screen, too, a load can begin a frame earlier or later.
+- **What it found.** The port's V30 had no clocks for most registers of INC, DEC, PUSH, POP and MOV of an immediate, as the
+  recordings hold one register of each: MOV of a word took 12 for 4. Put right, and `tests/v30_times_test.cpp` watches for it.
+  It moved the time the main CPU is done by about 1% of a frame.
+- **Changed in the core** (in the copy `build.sh` makes): its bus adapter now and then misses the V30's interrupt acknowledge, and
+  takes the same interrupt twice.
+- **Not measured:** a board. The core's RAM adds no waits either, so whether the real one's does is still not known. The sound
+  link was the port's own on both sides, and the picture was not compared.
+
 ## The features
 
 `games/raiden/src/raiden.h` has each address and how it was found.
@@ -54,11 +76,13 @@ more or less.
 - **Out of harm**: the sub CPU's two tests of a ship passed over; what it picks up is another test.
 - **Bombs and ships never run out**, **Hit boxes** (the sub CPU's lists as it tests them, every other frame) and the
   score by stage.
+- **Scores kept**: the two rankings (one player's and two's) from one launch to the next (`score_table`, runtime/score_table.h).
+- **Side art**: the title, and the Hall of Aces' fighter without the ranking over it (`layers`: port/hw_seibuv30.h's LayerArt).
+- **Touch movement 1:1** (Android).
 
 ## What is not done
 
-- No recording of a board has been compared frame by frame for the slowdown: the CPUs' clocks are the chip's, and the RAM is
-  taken to add no waits.
+- No recording of a board has been compared for the slowdown (only the FPGA core, above): the RAM is taken to add no waits.
 - The sound chips' levels against each other are MAME's.
 - The other sets (Raiden's other regions, whose programs are scrambled differently) are not taken.
 - Raiden II and Raiden DX are on a later board (one V30 and Seibu's COP): [SEIBUCOP.md](SEIBUCOP.md).

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "raidendx"
+title = "Raiden DX"
+series = ["Raiden"]
+released = "1994"
+developer = ["Seibu Kaihatsu"]
+publisher = ["Seibu Kaihatsu"]
+board = "seibucop"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 3 }
+status = "beta"
+features = ["online", "rollback", "training", "side-art", "replays", "hit-boxes", "stages", "crt", "save-states"]

@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -139,8 +140,31 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front, by
+    // the tiles' priorities (the two maps apart) with the sprites' four among them
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                const int level = n / 3, map = n % 3;
+                if (map == 0) {
+                    const int priority = (level - 3) / 4;
+                    return SplitLayer{"sprites-p" + std::to_string(priority), "objects", 16,
+                                      "\"priority\": " + std::to_string(priority)};
+                }
+                return SplitLayer{"layer" + std::to_string(map) + "-p" + std::to_string(level >> 1), "scroll", 16,
+                                  "\"priority\": " + std::to_string(level >> 1)};
+            },
+            [](uint32_t c) { return c; });
+        return true;
     }
 
     void MakeTools() {}
@@ -303,6 +327,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false;
     std::vector<uint8_t> m_point, m_now;

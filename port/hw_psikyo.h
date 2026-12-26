@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -145,9 +146,28 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front:
+    // the first layer, the sprites behind the second, the second, the other sprites
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<true>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                static const SplitLayer kLayers[] = {
+                    {"layer1", "scroll", 16, ""}, {"sprites-behind", "objects", 16, ""},
+                    {"layer2", "scroll", 16, ""}, {"sprites", "objects", 16, ""},
+                };
+                return kLayers[n];
+            },
+            [](uint32_t c) { return c; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -315,6 +335,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;

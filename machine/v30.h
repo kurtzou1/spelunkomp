@@ -43,6 +43,9 @@ class V30 {
 public:
     explicit V30(V30Bus &bus);
 
+    // Whether an opcode (0F's second byte + 100) has the chip's clocks: one without takes 4 for each step (tests/v30_times_test.cpp)
+    static bool Timed(unsigned opcode);
+
     void Reset();
     // CPU clocks run so far: when the next instruction's first byte can be taken, at the soonest
     uint64_t cycles = 0;

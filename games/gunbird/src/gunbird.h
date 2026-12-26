@@ -115,4 +115,11 @@ constexpr uint16_t kBossTuneFirst = 0x38, kBossTuneLast = 0x3A;
 // the boss's tune was heard in, plus 2 (so that a stage's own number, -1 to 13, never fits it by chance when it is 0)
 constexpr uint32_t kBossHeard = 0xFEA400;
 
+// --- The charge (Auto shot's CHARGE: Game::touchCharged; found 2026-12-24) ---
+// A word of player 1's record: bit 3 once the shot held is charged (011720), as its count of the frames (+0x4C), begun once
+// the shots before it are fired, comes to the character's (the word at +0x22 of each one's table, 0x0306F0's list: 55 to
+// 120). Let go then, the charge attack
+constexpr uint32_t kChargeState = kPlayers + 0x6C;
+constexpr uint16_t kCharged = 0x08;
+
 } // namespace spelunk::gunbird

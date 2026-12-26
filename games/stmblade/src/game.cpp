@@ -6,6 +6,8 @@
 #include "stmblade.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 namespace spelunk {
 
@@ -33,11 +35,15 @@ namespace {
         return static_cast<int16_t>(board.program[at] | board.program[at + 1] << 8);
     }
 
-    // --- In play: a player's ship flies (the attract show's records say so too, with no player in the game) ---
+    // --- In play: a player's ship flies, or comes in (the attract show's records say so too, with no player in the
+    // game) ---
     bool Flown(const Board &board) {
         const uint8_t playing = Byte(board, kPlaying);
-        return ((playing & 1) && Byte(board, kPlayer1 + kStateOffset) == kFlying) ||
-               ((playing & 2) && Byte(board, kPlayer1 + kPlayerSize + kStateOffset) == kFlying);
+        const auto flown = [&board](uint32_t record) {
+            const uint8_t state = Byte(board, record + kStateOffset);
+            return state == kFlying || state == kComingIn;
+        };
+        return ((playing & 1) && flown(kPlayer1)) || ((playing & 2) && flown(kPlayer1 + kPlayerSize));
     }
 
     // --- A game begun at a later stage ---
@@ -71,7 +77,167 @@ namespace {
     // --- Japhei's continue in the final stage ---
     bool g_finalContinue = false;
 
+    // --- Touch movement 1:1 (Game::moveShip, Game::shipAt) ---
+    // Player 1's ship's place, 16.16 numbers (stmblade.h). In the picture its place is the middle of its box (HitBoxes):
+    // along, 2 less; across, from the view, half a pixel on. Each frame the view moves first, toward the goal the ship's
+    // place sets, then the ship takes the stick's step: so 1:1 puts the ship once the view has moved (kShipsMove), the
+    // view following, as ever, where the ship was. While the finger holds the ship (1:1 asked where it is to be, and put
+    // it nowhere), the ship is kept there in the picture: its place across moved with the view
+    int32_t Long(const Board &board, uint32_t address) {
+        return static_cast<int32_t>(Dword(board, address));
+    }
+    void PutLong(Board &board, uint32_t address, int32_t value) {
+        for (uint32_t i = 0; i < 4; i++) {
+            board.ram[(address + i) & (board.ram.size() - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (i * 8));
+        }
+    }
+    int32_t Fixed(double place) {
+        return static_cast<int32_t>(std::lround(place * 65536.0));
+    }
+    int Whole(int32_t place) {
+        return place >> 16;
+    }
+    int ViewMoved(const Board &board, int view, int32_t across) {
+        const int goal = ProgramSigned(board, kViewGoals + static_cast<uint32_t>(std::clamp(Whole(across), 0, kAcrossEdges[1])) * 2);
+        const int step = std::clamp((goal - view) >> 3, -4, 4);
+        return step ? view + step : goal;
+    }
+    // Player 1's ship steered by the stick: player 1 alone in the game (not its demonstration), the ship flying, or
+    // coming in but flown in
+    bool Steered(const Board &board) {
+        const uint8_t state = Byte(board, kPlayer1 + kStateOffset);
+        return Byte(board, kPlaying) == 1 && Byte(board, kDemo) == 0 &&
+               (state == kFlying || (state == kComingIn && Byte(board, kPlayer1 + kSafeOffset) < kSteeredFrom));
+    }
+    struct Place {
+        int32_t along, across;
+    };
+    int32_t Step(const Board &board, uint32_t tables, int kind, int stick) {
+        const uint32_t table = ProgramDword(board, tables + static_cast<uint32_t>(kind) * 4);
+        return static_cast<int32_t>(ProgramDword(board, table + static_cast<uint32_t>(stick) * 4));
+    }
+    // The ship's step from `at`, the view moved to `view`, the stick pushed along and across (-1, 0, 1)
+    Place Stepped(const Board &board, Place at, int view, int along, int across) {
+        const int kind = Byte(board, kPlayer1 + kKindOffset) & 3;
+        const int least = kind == 3 ? kAlongLeastKind3 : kAlongEdges[0];
+        int stick = (along > 0 ? 0b0100 : along < 0 ? 0b1000 : 0b1100) | (across > 0 ? 0b10 : across < 0 ? 0b01 : 0b11);
+        if ((along > 0 && at.along == kAlongEdges[1] * 65536) || (along < 0 && at.along == least * 65536)) {
+            stick |= 0b1100;
+        }
+        if (across) {
+            const int to = Whole(at.across + across * kBandStep * 65536) - view;
+            if (to < kBandAcross[0] || to > kBandAcross[1]) {
+                stick |= 0b11;
+            }
+        }
+        Place to{at.along + Step(board, kStepsAlong, kind, stick), at.across + Step(board, kStepsAcross, kind, stick)};
+        if (Whole(to.along) > kAlongEdges[1]) {
+            to.along = kAlongEdges[1] * 65536;
+        } else if (Whole(to.along) < least) {
+            to.along = least * 65536;
+        }
+        if (Whole(to.across) > kAcrossEdges[1]) {
+            to.across = kAcrossEdges[1] * 65536;
+        } else if (Whole(to.across) < kAcrossEdges[0]) {
+            to.across = kAcrossEdges[0] * 65536;
+        }
+        return to;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        if (!Steered(board)) {
+            return false;
+        }
+        x = static_cast<float>(Long(board, kPlayer1) / 65536.0 - 2);
+        y = static_cast<float>((Long(board, kPlayer1 + 4) - Signed(board, kCamera) * 65536) / 65536.0 + 0.5);
+        return true;
+    }
+    // 1:1 asks each frame where the ship is to be after it (put false), then, unless it is there, puts it a step short
+    // of there, the stick pushed toward it (put true): the way pushed is the way from the one to the other. The ship is
+    // put (kShipsMove) where its step, as the game takes it (the step pushed, or not taken across out of the band, the
+    // edges), leaves it at the place asked for first. Asked for: within the edges, and across within the band
+    struct Pending {
+        bool put = false, hold = false;
+        Place at{};
+        int view = 0;       // (as 1:1 asked)
+        uint64_t asked = 0; // (the frame it was asked in ...
+        Place from{};       // ... and the ship's place then)
+    };
+    Pending g_pending;
+    // What 1:1 asked, for the ship's move that begins now. A frame of the game's that runs late makes the move in the
+    // board's next, and frames are run in between that are then taken back (run-ahead's, the input lag readout's looks):
+    // so it is not used up, but holds for the first move from where the ship was as it was asked, a few frames on at most.
+    // Not that frame come again after rewind, a save state or Reset
+    constexpr uint64_t kAskedFor = 8;
+    Pending Asked(const Board &board) {
+        const bool now = board.frame >= g_pending.asked && board.frame <= g_pending.asked + kAskedFor &&
+                         Long(board, kPlayer1) == g_pending.from.along && Long(board, kPlayer1 + 4) == g_pending.from.across;
+        return now ? g_pending : Pending{};
+    }
+    double g_to[2];
+    bool g_asked = false;
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        if (!Steered(board)) {
+            g_pending = {};
+            g_asked = false;
+            return false;
+        }
+        const int kind = Byte(board, kPlayer1 + kKindOffset) & 3;
+        const int least = kind == 3 ? kAlongLeastKind3 : kAlongEdges[0];
+        const int view = Signed(board, kCamera), moved = ViewMoved(board, view, Long(board, kPlayer1 + 4));
+        const Place from{Long(board, kPlayer1), Long(board, kPlayer1 + 4)};
+        if (!put) {
+            const double field = std::clamp(static_cast<double>(y) - 0.5 + moved,
+                                            static_cast<double>(std::max(kAcrossEdges[0], moved + kBandAcross[0])),
+                                            static_cast<double>(std::min(kAcrossEdges[1], moved + kBandAcross[1])));
+            g_to[0] = std::clamp(static_cast<double>(x), least - 2.0, kAlongEdges[1] - 2.0);
+            g_to[1] = field - moved + 0.5;
+            x = static_cast<float>(g_to[0]);
+            y = static_cast<float>(g_to[1]);
+            g_asked = true;
+            g_pending = {false, true, {}, view, board.frame, from};
+            return true;
+        }
+        const double to[2] = {g_asked ? g_to[0] : x, g_asked ? g_to[1] : y};
+        g_asked = false;
+        const auto way = [](double d) { return d > 1 / 16.0 ? 1 : d < -1 / 16.0 ? -1 : 0; };
+        const int along = way(to[0] - x), across = way(to[1] - y);
+        const Place goal{Fixed(to[0] + 2), Fixed(to[1] - 0.5) + moved * 65536};
+        // (the step as pushed, or, out of the band, along alone; the one that takes the ship there)
+        Place best = goal;
+        int64_t bestMiss = INT64_MAX;
+        for (const int stick : {(along > 0 ? 0b0100 : along < 0 ? 0b1000 : 0b1100) | (across > 0 ? 0b10 : across < 0 ? 0b01 : 0b11),
+                                (along > 0 ? 0b0100 : along < 0 ? 0b1000 : 0b1100) | 0b11}) {
+            const Place at{goal.along - Step(board, kStepsAlong, kind, stick), goal.across - Step(board, kStepsAcross, kind, stick)};
+            const Place got = Stepped(board, at, moved, along, across);
+            const int64_t miss = std::abs(static_cast<int64_t>(goal.along) - got.along) + std::abs(static_cast<int64_t>(goal.across) - got.across);
+            if (miss < bestMiss) {
+                best = at;
+                bestMiss = miss;
+            }
+        }
+        g_pending = {true, false, best, view, board.frame, from};
+        return true;
+    }
+    // As the players' ships move (after the view): the ship put where 1:1 asked for it, or held where it is in the
+    // picture, the view's move taken with it
+    void PutShip(Board &board) {
+        const Pending pending = Asked(board);
+        if (!Steered(board)) {
+            return;
+        }
+        if (pending.put) {
+            PutLong(board, kPlayer1, pending.at.along);
+            PutLong(board, kPlayer1 + 4, pending.at.across);
+        } else if (pending.hold) {
+            const int32_t across = Long(board, kPlayer1 + 4) + (Signed(board, kCamera) - pending.view) * 65536;
+            PutLong(board, kPlayer1 + 4, std::clamp(across, kAcrossEdges[0] * 65536, kAcrossEdges[1] * 65536 + 0xFFFF));
+        }
+    }
+
     void InstallHooks(Board &board) {
+        for (const uint32_t at : kShipsMove) {
+            board.cpu.SetHook(at, [](V60 &, void *on) { PutShip(*static_cast<Board *>(on)); }, &board);
+        }
         board.cpu.SetHook(kBodiesTest, [](V60 &cpu, void *) {
             if (g_safe) {
                 cpu.SetPc(kBodiesDone);
@@ -164,6 +330,9 @@ const Game &ThisGame() {
         };
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Byte(board, kPosition)) : -1; };
         g.stageNames = f.stages;
+        g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_pending); };
+        g.shipAt = ShipAt;
         static const size_t continueAt = g.features.size();
         g.features.push_back({"final_stage_continue", spelunk::kModsPage, "Continue in the final stage",
                               "The last ship lost in the sixth stage offers a continue, as in the other stages. Off: as the "

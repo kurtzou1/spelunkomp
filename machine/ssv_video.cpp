@@ -45,6 +45,7 @@ uint16_t Ssv::Sprite(uint32_t i) const {
     return static_cast<uint16_t>(m_sprites[at] | m_sprites[at + 1] << 8);
 }
 
+template <bool kSplit>
 void Ssv::GfxLine(const Rect &clip, int gfxMode, uint32_t code, uint32_t color, bool flipX, bool flipY, int baseX, bool shadow,
                   int realLine, int line) {
     static constexpr uint8_t kMask[8] = {0x3f, 0xff, 0x3f, 0xff, 0x0f, 0xf0, 0x3f, 0xff};
@@ -65,6 +66,9 @@ void Ssv::GfxLine(const Rect &clip, int gfxMode, uint32_t code, uint32_t color, 
                 dest[sx] = static_cast<uint16_t>(((dest[sx] & m_shadowMask) | (pen << m_shadowShift)) & 0x7FFF);
             } else {
                 dest[sx] = static_cast<uint16_t>((realColor + pen) & 0x7FFF);
+                if constexpr (kSplit) { // (a shadow is left to the layer it falls on)
+                    tap->Put(m_splitRun, static_cast<size_t>(realLine) * kWidth + sx, PaletteColour(dest[sx]));
+                }
             }
         }
     }
@@ -87,6 +91,7 @@ void Ssv::TileAt(int x, int y, int size, int page, int &code, int &attr, bool &f
 }
 
 // A tile layer's row 64 pixels high, at inY, with the scroll registers' set scrollReg
+template <bool kSplit>
 void Ssv::RowOf64(const Rect &clipIn, int inY, int scrollReg) {
     scrollReg &= 7;
     inY = (inY & 0x1FF) - (inY & 0x200);
@@ -127,13 +132,23 @@ void Ssv::RowOf64(const Rect &clipIn, int inY, int scrollReg) {
             TileAt(x, realY, size, page, code, attr, flipX, flipY);
             const int tileLine = realY & 0xF;
             const int realCode = flipY ? ((tileLine & 8) ? code : code + 1) : ((tileLine & 8) ? code + 1 : code);
-            GfxLine(clip, (mode & 0x0700) >> 8, static_cast<uint32_t>(realCode), static_cast<uint32_t>(attr), flipX, flipY, sx,
+            GfxLine<kSplit>(clip, (mode & 0x0700) >> 8, static_cast<uint32_t>(realCode), static_cast<uint32_t>(attr), flipX, flipY, sx,
                     (mode & 0x0800) != 0, line, tileLine & 7);
             x += 0x10;
         }
     }
 }
 
+// The scene's runs (port/scene_split.h): the list's entries that follow one another and are of one kind are one layer
+// ("rows" of one tile layer's scroll set, or sprites); past the last number the rest join it
+void Ssv::SplitRun(int kind) {
+    if (tap && (m_splitKinds.empty() || (m_splitKinds.back() != kind && m_splitKinds.size() < kSplitRuns))) {
+        m_splitKinds.push_back(kind);
+    }
+    m_splitRun = m_splitKinds.empty() ? 0 : static_cast<int>(m_splitKinds.size()) - 1;
+}
+
+template <bool kSplit>
 void Ssv::DrawSprites(const Rect &clip) {
     for (uint32_t g = 0; g < 0x2000 / 2; g += 4) {
         const int sprite = Sprite(g + 1);
@@ -162,7 +177,10 @@ void Ssv::DrawSprites(const Rect &clip) {
                     sy += (Scroll(0x7A) & 0x1000) ? -tilemapsOffsY : tilemapsOffsY;
                 }
                 if (localNum != 0 && Sprite(loc + 0) != 0) {
-                    RowOf64(clip, sy, scroll);
+                    if constexpr (kSplit) {
+                        SplitRun(scroll & 7);
+                    }
+                    RowOf64<kSplit>(clip, sy, scroll);
                 }
                 continue;
             }
@@ -210,12 +228,15 @@ void Ssv::DrawSprites(const Rect &clip) {
                 code &= ~7;
             }
             // (the sprite's tiles, 16 x 8 each, xNum across and yNum down)
+            if constexpr (kSplit) {
+                SplitRun(kSplitSprites);
+            }
             const int xs = flipX ? xNum - 1 : 0, xe = flipX ? -1 : xNum, xi = flipX ? -1 : 1;
             const int ys = flipY ? yNum - 1 : 0, ye = flipY ? -1 : yNum, yi = flipY ? -1 : 1;
             for (int x = xs; x != xe; x += xi) {
                 for (int y = ys; y != ye; y += yi) {
                     for (int line = 0; line < 8; line++) {
-                        GfxLine(clip, gfxMode, static_cast<uint32_t>(code), static_cast<uint32_t>(attr), flipX, flipY, sx + x * 16,
+                        GfxLine<kSplit>(clip, gfxMode, static_cast<uint32_t>(code), static_cast<uint32_t>(attr), flipX, flipY, sx + x * 16,
                                 shadow, sy + y * 8 + line, line);
                     }
                     code++;
@@ -225,13 +246,19 @@ void Ssv::DrawSprites(const Rect &clip) {
     }
 }
 
-void Ssv::Draw() {
+template <bool kSplit>
+void Ssv::Compose() {
     if (m_tiles.empty()) {
         return;
     }
     m_shadowShift = (Scroll(0x76) & 0x0080) ? 15 - 4 : 15 - 2;
     m_shadowMask = (1 << m_shadowShift) - 1;
     std::fill(m_indices.begin(), m_indices.end(), 0);
+    if constexpr (kSplit) {
+        m_splitKinds.clear();
+        tap->Begin(kWidth, kHeight);
+        tap->backdrop = PaletteColour(0);
+    }
     const Rect screen = {0, screenWidth - 1, 0, kHeight - 1};
     Rect clip;
     clip.minX = (screen.maxX / 2 + Scroll(0x62)) * 2 - Scroll(0x64) * 2 + 2;
@@ -244,9 +271,12 @@ void Ssv::Draw() {
     clip.maxY = std::min(clip.maxY, screen.maxY);
     if (clip.minX <= clip.maxX && clip.minY <= clip.maxY) {
         for (int sy = 0; sy <= kHeight - 1; sy += 0x40) {
-            RowOf64(clip, sy, 0);
+            if constexpr (kSplit) {
+                SplitRun(kSplitBack);
+            }
+            RowOf64<kSplit>(clip, sy, 0);
         }
-        DrawSprites(clip);
+        DrawSprites<kSplit>(clip);
     }
     // (the palette: a colour a 32-bit entry, 0x00RRGGBB, made red in the low byte)
     for (int y = 0; y < kHeight; y++) {
@@ -256,11 +286,13 @@ void Ssv::Draw() {
                 out = 0xFF000000u;
                 continue;
             }
-            const uint8_t *p = &m_palette[static_cast<size_t>(m_indices[static_cast<size_t>(y) * kWidth + static_cast<size_t>(x)]) * 4];
-            const uint32_t c = static_cast<uint32_t>(p[2] | p[3] << 8) << 16 | static_cast<uint32_t>(p[0] | p[1] << 8);
-            out = 0xFF000000u | (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF);
+            out = PaletteColour(m_indices[static_cast<size_t>(y) * kWidth + static_cast<size_t>(x)]);
         }
     }
+}
+
+void Ssv::Draw() {
+    tap ? Compose<true>() : Compose<false>();
 }
 
 void Ssv::Picture(uint32_t *out) const {

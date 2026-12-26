@@ -374,6 +374,7 @@ const Game &ThisGame() {
             }
             return n;
         };
+        g.stagePaying = [](const Board &board) { return Long(board, ddpsdoj::kResults) == 1; };
         g.beforeFrame = BeforeFrame;
         g.start = Install;
         g.unseen = Unseen;

@@ -122,4 +122,10 @@ constexpr uint32_t kTasks = 0xFF8000, kTaskSize = 0x100, kTaskCount = 0x80;
 // are read as it begins
 constexpr uint32_t kHitTest = 0x000ACE;
 
+// --- The charge (Auto shot's CHARGE: Game::touchCharged; found 2026-12-24 by RAM dumps every 4 frames of the shot held) ---
+// Player 1's: bit 3 once the shot held is charged, let go then for the support planes' attack: after some 32 frames, 92 for
+// one plane, 36 for two (counted in the word at 0xFE1150). 0 with no support plane: nothing to charge
+constexpr uint32_t kChargeState = 0xFE1180;
+constexpr uint16_t kCharged = 0x08;
+
 } // namespace spelunk::s1945

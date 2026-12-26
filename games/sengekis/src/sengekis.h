@@ -44,6 +44,25 @@ constexpr uint32_t kShipP2 = 0x060C9FBCu; // slot 511
 constexpr uint32_t kTune = 0x060DADE1u;
 constexpr int kBossTunes[] = {6};
 
+// --- Touch movement 1:1 (Game::moveShip; found 2026-12-22 by RAM logs of headless runs and the code that reads them) ---
+// Player 1 in the game (a long, and player 2's after it: 1 while in)
+constexpr uint32_t kPlayersIn = 0x060B1F18u;
+// The ship object's place in the field (16.16 longs at +0x30 across and +0x34 down, which every object's update,
+// 0x060054F8, moves by its speed at +0x38 and +0x3C: the ship's 2.5 px a frame straight, 1.75 each way on a diagonal),
+// and in the picture (the words at +4 and +6: the field's whole pixels, less the view's across). Its box is the
+// picture's place, 3 px each way across and 4 down
+constexpr uint32_t kFieldAcross = 0x30u, kFieldDown = 0x34u, kSpeedAcross = 0x38u, kSpeedDown = 0x3Cu;
+constexpr int32_t kStraight = 0x28000, kDiagonal = 0x1C000;
+// The steering keeps the ship's whole pixels within these (the stick held to each edge)
+constexpr int kAcrossEdges[2] = {26, 295}, kDownEdges[2] = {16, 288};
+// The field is wider than the picture: the view (a 16.16 long, whose whole pixels the picture's across is less) is a
+// quarter of a camera, the main loop's (0x06005A64: its local at r15 + 8, which its task's stack keeps here), in 256ths
+// of a pixel of the field. Once a frame (0x060064E6, before the ships move) the camera goes a quarter of the way to its
+// goal and 1 more, at most 0x300; the goal (0x060059E0) is where player 1's ship is across, in 256ths (the middle of
+// the two ships with player 2 in), or a set place while kCameraSet is not 0
+constexpr uint32_t kCamera = 0x060D4C58u, kView = 0x060B1AA0u, kCameraSet = 0x060B1EECu;
+constexpr int kCameraMost = 0x300;
+
 // --- Hit boxes (unified 512-slot object table, stride 0x70, from collision routines 0x06007D50..0x06008644) ---
 constexpr uint32_t kObjects = 0x060BC02Cu;
 constexpr uint32_t kObjectStride = 0x70u;
