@@ -271,8 +271,9 @@ namespace {
             {"boot", "Game", "Start",
              "Straight to the title: when the game starts, and when it is reset, the board's checks, the warning and the logos "
              "are run unseen and unheard, as fast as the machine goes, and the picture comes with the title. Nothing of the "
-             "game is changed, only not shown. The whole boot: shown as the board does it.",
-             0, {"Straight to the title", "The whole boot"}},
+             "game is changed, only not shown. The whole boot: shown as the board does it. Straight, no loading screen: as the "
+             "first, the picture black until the title.",
+             0, {"Straight to the title", "The whole boot", "Straight, no loading screen"}},
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
             {"soundtrack", "Sound", "Music",
              "Your MP3s: in the music folder beside this game's settings.ini, name each file tune-N.mp3. "

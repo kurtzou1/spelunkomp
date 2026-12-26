@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Start: Straight, no loading screen** (issue #100): straight to the title as before, the picture black until then instead of
+  the word Loading.
+
 ## 0.15.0-beta.1
 
 Four more games: Raiden, Raiden II and Raiden DX, on two more boards (Seibu's), with training features, and Guwange:
