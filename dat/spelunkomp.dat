@@ -5,7 +5,7 @@
 	<header>
 		<name>Spelunkomp</name>
 		<description>Spelunkomp: the ROM sets its games play, and the files it reads of each</description>
-		<version>0.14.0-beta.1</version>
+		<version>0.15.0-beta.1</version>
 		<author>tmcleroy</author>
 		<homepage>https://github.com/tmcleroy/spelunkomp</homepage>
 		<url>https://github.com/tmcleroy/spelunkomp</url>
