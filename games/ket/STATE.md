@@ -89,9 +89,21 @@ inherit the matching first-loop table. A part is exhausted when its signed value
 
 - Shots: P1 `0x8101C2`, P2 `0x810A4A`, 42 slots of `0x34`; power at `+0x18` (signed word).
 - Damage scale word `0x81243A`: 0 -> shot power x 3/4, non-zero -> full power.
-- 1-2A part damage accumulators `0x814A34` / `0x814A5E` (ground slots 0/1 `+0x18`, words): reset to `0x7FFF`
-  each boss tick and reduced by shot power; `0x7FFF - value` is that tick's part damage. 552 is `2 x 276` from
-  these accumulators (total HP drops 2S while each part drops S), not a stored single word.
+- Boss damage accumulators: the hit records' `+0x18` words are the per-tick damage counters. They start at
+  `0x7FFF` and are reduced by shot power as shots hit; `0x7FFF - value` is the actual damage that hit box took in
+  that tick, which the boss tick subtracts from the HP long and then resets the word to `0x7FFF`.
+  - **1-5A main HP**: `d2 = max(0x7FFF - word[0x814A34], 0x7FFF - word[0x814A5E])` (`0x13CCCA..0x13CCE4`); the
+    only HP writer is `0x13CCEE sub.l d2,0x16(a5)`. A hit run took the main HP at `0x812C0A` from 242944 to 64140
+    and `old HP - new HP = d2` held 371/371 times. The default `to_boss` run does not damage 1-5A because the
+    player's shots do not reach the g0 hit box there (geometry, shown by a player-Y poke), not invulnerability.
+  - **1-2A parts**: the same `0x814A34` / `0x814A5E` carry the two parts; S = `(0x7FFF - word[0x814A34]) +
+    (0x7FFF - word[0x814A5E])` is the per-tick damage (total HP `0x812A88` drops `2*S` while each part drops `S`).
+    552 is `2 x 276` from these accumulators, not a stored single word.
+  - **1-5B / 2-5B / 2-6**: the six phase blocks (`0x12777C..0x127E96`) use the same scheme with the shared
+    accumulators `0x814A34`, `0x814A5E`, `0x814B30`, `0x814B5A`, `0x814B84`, `0x814BAE`, `0x814BD8`, `0x814C02`
+    and one single-record accumulator per phase: `0x814A88` (phase 2), `0x814AB2` (phase 3), `0x814ADC` (phase 4),
+    `0x814B06` (phase 5). The HP writers are `0x1278CA / 0x127AD6 / 0x127C2A` (`+0x16`) and `0x127D20 / 0x127DBE /
+    0x127E5C` (`+0x1A`); each block resets its accumulators to `0x7FFF` after settling.
 - Lock records: P1 `0x81151E`, P2 `0x81159E`, 4 slots of `0x20`; first word bit 15 set = active. This is the lock
   table, not the Air-Lock counter.
 
@@ -108,11 +120,10 @@ inherit the matching first-loop table. A part is exhausted when its signed value
 - **"DMG Effect" (default 0, max 552)**: negative. No single word exists. 552 is the one-tick drop of the 1-2A
   total HP long `0x812A88` (`2 x 276`; the two part HP longs at `0x812A7A` / `0x812A7E` each lose 276). 276 itself
   is not a raw word/long anywhere; it is stored only inverted in the `0x7FFF`-based accumulators above.
-- **Open semantics, not put on a definite read path**: whether 1-5A's main HP ever falls (the address and initial
-  value are verified, the semantics are not); the exact dynamic branch that switches to 2-6 after 2-5B's first bar
-  is static-supported and observed, not traced; 2P round end-to-end (2P dumps had `0x81243E == 3`, which fails the
-  guard); 2P Clear Bonus crediting (its pending value was observed, the actual credit was not run); the meaning of
-  the score record word at `+0x0A` is a hypothesis (Special Round requires 0).
+- **Open semantics, not put on a definite read path**: the exact dynamic branch that switches to 2-6 after 2-5B's
+  first bar is static-supported and observed, not traced; 2P round end-to-end (2P dumps had `0x81243E == 3`, which
+  fails the guard); 2P Clear Bonus crediting (its pending value was observed, the actual credit was not run); the
+  meaning of the score record word at `+0x0A` is a hypothesis (Special Round requires 0).
 
 ## How it was verified
 

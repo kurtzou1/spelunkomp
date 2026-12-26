@@ -24,9 +24,11 @@
 //                                          the 1-2A total HP long (0x812A88 = 2 x 276; the two part HP longs
 //                                          0x812A7A / 0x812A7E each lose 276). 276 itself is not a raw
 //                                          word/long anywhere either: it is stored only inverted in the
-//                                          0x7FFF-based part accumulators (0x814A34 / 0x814A5E; e.g. at frame
+//                                          0x7FFF-based damage accumulators (0x814A34 / 0x814A5E; e.g. at frame
 //                                          4477 they hold 0x7F83 = 124 and 0x7F67 = 152 (sum 276), at frame
 //                                          4509/4575 0x814A5E holds 0x7EEB = 0x7FFF - 276) and transient d2.
+//                                          0x7FFF - value is the actual damage the boss took in that tick (see
+//                                          the damage accumulators block below; verified on 1-5A main HP).
 //                                          The other damage fields are in addr::kShot* / addr::kDamageScaleWord.
 // Doing so is on purpose: an unverified address is never placed on a definite read path.
 //
@@ -163,20 +165,29 @@ constexpr uint32_t kClearBonusDrain = 0x2710;      // 10000 per frame into the s
 // Damage: shot power at shot+0x18 (signed word), enemy HP at enemy+0x18 (signed word).
 // 0x81243A (word): 0 -> shot power is multiplied by 3/4, non-zero -> full power; it was 1 in all
 // 121 dense snapshots of the study but the game code also writes it (0x0C99AE..0x0C9A06).
-// 1-2A part damage accumulators (ground slots 0/1, +0x18 = 0x814A34 / 0x814A5E, word): reset to
-// 0x7FFF each boss tick (0x131F24 / 0x131FF2), reduced by shot power (0x0B08A2);
-// (0x7FFF - acc1) + (0x7FFF - acc2) is the 1-2A per-tick damage S (total HP 0x812A88 drops 2*S).
-// S itself is never stored as a positive word/long: at frame 4477 the two accumulators hold
-// 0x7F83 (124) and 0x7F67 (152), i.e. 124+152 = 276; at frame 4509/4575 0x814A5E holds 0x7EEB
-// (0x7FFF - 276). The next boss tick subtracts S from the part HP longs (+0x16, +0x1A) and 2*S
-// from the total (+0x24), then resets both accumulators to 0x7FFF.
+// Boss damage accumulators: the hit record's +0x18 word starts at 0x7FFF and is reduced by shot power
+// as shots hit; 0x7FFF - value is the actual damage that hit box took in that tick. The boss tick
+// subtracts it from the HP long and resets the word to 0x7FFF.
+// 1-2A part accumulators (ground slots 0/1, +0x18 = 0x814A34 / 0x814A5E, word): reset to 0x7FFF each
+// boss tick (0x131F24 / 0x131FF2), reduced by shot power (0x0B08A2); (0x7FFF - acc1) + (0x7FFF - acc2)
+// is the 1-2A per-tick damage S (total HP 0x812A88 drops 2*S). S itself is never stored as a positive
+// word/long: at frame 4477 the two accumulators hold 0x7F83 (124) and 0x7F67 (152), i.e. 124+152 = 276;
+// at frame 4509/4575 0x814A5E holds 0x7EEB (0x7FFF - 276). The next boss tick subtracts S from the part
+// HP longs (+0x16, +0x1A) and 2*S from the total (+0x24), then resets both accumulators to 0x7FFF.
+// 1-5A main HP uses the same two accumulators: d2 = max(0x7FFF - acc1, 0x7FFF - acc2)
+// (0x13CCCA..0x13CCE4); the only HP writer is 0x13CCEE sub.l d2,0x16(a5). A hit run took the main HP
+// from 242944 to 64140 and old HP - new HP = d2 held 371/371 times. The 1-5B / 2-5B / 2-6 phase blocks
+// (0x12777C..0x127E96) use the same scheme with shared accumulators 0x814A34, 0x814A5E, 0x814B30,
+// 0x814B5A, 0x814B84, 0x814BAE, 0x814BD8, 0x814C02 and per-phase ones 0x814A88 (phase 2), 0x814AB2
+// (phase 3), 0x814ADC (phase 4), 0x814B06 (phase 5); HP writers 0x1278CA / 0x127AD6 / 0x127C2A (+0x16),
+// 0x127D20 / 0x127DBE / 0x127E5C (+0x1A).
 constexpr uint32_t kShots1 = 0x8101C2; // ket.h kShots1, 42 records of 0x34 bytes
 constexpr uint32_t kShots2 = 0x810A4A; // ket.h kShots2
 constexpr int kShotSize = 0x34;
 constexpr int kShotPower = 0x18;
 constexpr uint32_t kDamageScaleWord = 0x81243A;
-constexpr uint32_t kDmgAccumulator1 = 0x814A34; // 1-2A ground slot 0 +0x18, 16-bit BE, 0x7FFF-based
-constexpr uint32_t kDmgAccumulator2 = 0x814A5E; // 1-2A ground slot 1 +0x18, 16-bit BE, 0x7FFF-based
+constexpr uint32_t kDmgAccumulator1 = 0x814A34; // ground hit record 0 +0x18 (1-2A, 1-5A), 16-bit BE, 0x7FFF-based
+constexpr uint32_t kDmgAccumulator2 = 0x814A5E; // ground hit record 1 +0x18 (1-2A, 1-5A), 16-bit BE, 0x7FFF-based
 // Lock records (P1 0x81151E, P2 0x81159E): 4 slots of 0x20 bytes; first word bit 15 set = active
 // lock. This is the lock table, not a 5A/5B Air-Lock counter (none was found).
 constexpr uint32_t kLockRecords1 = 0x81151E;
@@ -468,7 +479,7 @@ enum class BossId : uint8_t {
     k1_3B,     // stage 3 boss, 242944 (loop 0)
     k1_4A,     // stage 4 mid-boss, 206336 (loop 0)
     k1_4B,     // stage 4 boss, 515840 (loop 0)
-    k1_5A,     // stage 5 mid-boss, 242944 (never seen taking damage: open)
+    k1_5A,     // stage 5 mid-boss, 242944 (main HP does drop; 0x7FFF-based accumulators, see above)
     k1_5B,     // stage 5 boss, 482560; also the normal loop-2 stage-5 boss (same table)
     k2_1A,     // second loop stage 1 mid-boss, 60416 (same init table as 1-1A)
     k2_1B,     // second loop stage 1 boss, 139776 (same init table as 1-1B)
