@@ -7,9 +7,27 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
+  a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
+  these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
 - **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
 - **Start: Straight, no loading screen** (issue #100): straight to the title as before, the picture black until then instead of
   the word Loading.
+- **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
+  file of machine-readable JSON (`spelunk-check68k-1`): the counts, every mismatching block's registers, flags, cycles
+  and writes (before, expected, got) and its `exit_status`. Without `--json`, the human output and exit codes are unchanged.
+- **`tools/fx68kbench`: a synthetic 68k instruction-form bench** (issue #213). A small, ROM-free corpus of MC68000UM/ISA
+  instruction forms (DIVU, DIVS, MOVEM, ABCD, Bcc, STOP, MOVE, interrupts and odd-address accesses) checked against
+  the port's interpreter, with an optional external fx68k reference check.
+- **GP9001 sprite clock budget, opt-in** (issue #388): `spelunk-headless` on the Toaplan 2 boards takes
+  `SPELUNK_GP9001_SPRITE_CLOCKS=N` to override the sprites' 432 * 262-clock budget on both GP9001s where a board has
+  two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
+  and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
+  default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+
+### Fixed
+
+- **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 
 ## 0.15.0-beta.1
 

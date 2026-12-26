@@ -105,6 +105,8 @@ The games' names are their owners' trademarks.
 
 - macOS 13 or later (Apple silicon or Intel), Linux x86_64 or ARM64 (the Steam Deck and Steam Machine included),
   Windows 10 or 11, 64-bit, or Android 9 or later on a 64-bit ARM phone or tablet with Vulkan.
+  Android itself must be the 64-bit version: some phones and tablets with a 64-bit processor run a 32-bit Android, which
+  refuses the app as not compatible.
 - Each game's arcade ROM set, as a `.zip` or `.7z` named for the version (`mushisam.zip`, `futari15.7z`): each entry in the
   launcher takes its own version's set, which its page names. A game with several versions has an entry for each.
   MAME's split and merged sets work too: a clone's archive with its parent's (`ddpdfk.zip` for `ddpdfk10.zip`) beside it.
@@ -256,7 +258,7 @@ Please don't attach ROM sets, save states or anything else from the game.
 Player 2 on the same keyboard: I K J L to move, Q W E A the buttons, 2 Start, 6 coin.
 
 The first two gamepads are players 1 and 2. Everything can be remapped on the launcher's Controllers page, including a
-key or button of your own to open the in-game menu (a cabinet's spare button, say).
+key or button of your own to open the in-game menu (a cabinet's spare button, say). The cog in the menu's top row changes its colours.
 
 ## Building
 
