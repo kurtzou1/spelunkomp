@@ -11,6 +11,7 @@
 // The picture goes to the other of two VRAM textures, which then becomes VRAM, or (a pass over a small area) to a
 // texture of the pass's own, copied into VRAM after; origin.w 0 is a pass of no draws, which brings the pixels of an
 // area that the other texture does not have yet (VRAM as it is, copied).
+// Under VRAM's rows are those of Gpu::Schedule's room, read by the draws flagged 0x800.
 layout(set = 2, binding = 0) uniform usampler2D vram;  // VRAM: bit 15 opaque, then red, green, blue (5 bits each)
 layout(set = 2, binding = 1) uniform isampler2D draws; // x0 y0 x1 y1 | sx sy flags colours
 layout(set = 2, binding = 2) uniform isampler2D tiles; // first, count
@@ -72,7 +73,7 @@ void main() {
         const ivec4 b = texelFetch(draws, ivec2((draw + 1) & 2047, draw >> 11), 0);
         const int flags = b.z;
         const int sx = (flags & 0x200) != 0 ? b.x - p.x : b.x + p.x;
-        const int sy = ((flags & 0x400) != 0 ? b.y - p.y : b.y + p.y) & 0xFFF;
+        const int sy = (((flags & 0x400) != 0 ? b.y - p.y : b.y + p.y) & 0xFFF) | ((flags & 0x800) << 1);
         const int pen = int(texelFetch(vram, ivec2(sx, sy), 0).r);
         if ((flags & 0x100) != 0 && (pen & 0x8000) == 0) {
             continue;

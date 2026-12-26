@@ -65,6 +65,16 @@ the region Europe), RAM hashed every frame on both sides (2026-12-16):
 What the core does not have is the board's own wait states (its 68000 runs without them, as MAME's does): the
 slowdown is the core's, to the frame, not yet a real board's.
 
+The sprites' clock budget is a guess: 432 * 262 chip clocks a frame (8 a list entry, 32 an 8 x 8 piece), after which the
+rest of the list is not drawn. `spelunk-headless` can override it and report what each frame hits with
+`SPELUNK_GP9001_SPRITE_CLOCKS=N` (an unsigned 32-bit decimal or `0x` hex value): it draws with `N` clocks a frame on
+both GP9001s where a board has two (Batsugun, Batsugunsp and Dogyuun) and prints each frame's counts.
+`SPELUNK_GP9001_SPRITE_STATS=1` (only the value `1` turns it on) prints the same counts with the default budget. The
+line has `frame`, `sprites` (entries that began), `truncated` (sprites cut short), `not_started` (enabled entries never
+reached), `pieces_dropped` (8 x 8 pieces of started sprites not drawn), and `sprite_clocks` (clocks charged, of the
+budget); on the two-chip boards a second line with `chip2` after `frame` gives the second chip's counts. Both variables
+are off by default; unset, the picture, hashes and save states are unchanged.
+
 ## Sorcer Striker and Kingdom Grandprix
 
 Raizing's first two games on the board (`board = sstriker`, `board = kingdmgp`; MAME's Mahou Daisakusen and Shippu

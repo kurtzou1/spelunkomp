@@ -3,6 +3,7 @@
 schema = 1
 id = "raiden"
 title = "Raiden"
+series = ["Raiden"]
 released = "1990"
 developer = ["Seibu Kaihatsu"]
 publisher = ["Seibu Kaihatsu"]
@@ -13,4 +14,4 @@ players = { max = 2, simultaneous = true, coop = true, versus = false }
 orientation = "vertical"
 controls = { stick = "8-way", buttons = 2 }
 status = "beta"
-features = ["online", "rollback", "training", "replays", "hit-boxes", "stages", "crt", "save-states"]
+features = ["online", "rollback", "training", "side-art", "replays", "hit-boxes", "stages", "crt", "save-states"]

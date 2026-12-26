@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Japhei, Tommy McLeroy. Part of spelunkomp.
 // Sengeki Striker — free play, stage select, boss skip, training features and hit boxes.
 #include "sengekis.h"
+#include <algorithm>
+#include <cmath>
 
 namespace spelunk {
 
@@ -127,6 +129,133 @@ recomp::FeatureInfo RespawnFeature() {
             "Japhei.",
             0, {}};
 }
+
+// Touch movement 1:1. Player 1's ship steered by the player: in a stage, in the game, its object there and not lost
+bool Steered(const Board &b) {
+    using namespace sengekis;
+    return Ram32(b, kInGame) == 1 && Ram32(b, kPlaying) == 1 && Ram32(b, kPlayersIn) == 1 && Ram16(b, kShipP1) != 0 &&
+           RamS16(b, kShipP1 + 0x1C) > 0;
+}
+int32_t RamS32(const Board &b, uint32_t a) {
+    return static_cast<int32_t>(Ram32(b, a));
+}
+// The camera's goal (0x060059E0), player 1's ship across at `across` (16.16)
+int CameraGoal(const Board &b, int32_t across) {
+    using namespace sengekis;
+    const int camera = RamS32(b, kCamera);
+    const bool one = Ram32(b, kPlayersIn) == 1, two = Ram32(b, kPlayersIn + 4) == 1;
+    if (Ram32(b, kCameraSet)) {
+        return one && two ? 0x9800 : RamS16(b, kShipP1 + 0x1C) > 0 ? 0x5000 : RamS16(b, kShipP2 + 0x1C) > 0 ? 0xD800 : camera;
+    }
+    if (one && two) {
+        return ((across + RamS32(b, kShipP2 + kFieldAcross)) >> 1) >> 8;
+    }
+    return one ? across >> 8 : two ? RamS32(b, kShipP2 + kFieldAcross) >> 8 : camera;
+}
+// The camera a frame on (0x060064E6), and the view's whole pixels from it
+int CameraStep(int camera, int goal) {
+    using namespace sengekis;
+    if (goal > camera) {
+        return std::min(camera + std::min(((goal - camera) >> 2) + 1, kCameraMost), goal);
+    }
+    if (goal < camera) {
+        return std::max(camera - std::min(((camera - goal) >> 2) + 1, kCameraMost), goal);
+    }
+    return camera;
+}
+int ViewWhole(int camera) {
+    return (camera / 4) >> 8;
+}
+// Whether the camera is where kCamera says (the view its quarter, as the frame set it): the main loop's own, not some
+// other use of its stack, before it is read or put
+bool CameraThere(const Board &b) {
+    using namespace sengekis;
+    return ((RamS32(b, kCamera) / 4) << 8) == RamS32(b, kView);
+}
+// Player 1's ship's place exactly (Game::shipAt), in the board's picture (on its side: x 320 less down, y 240 less
+// across): the field's place less the view's whole pixels as the next frame's camera will have them
+bool ShipAt(const Board &b, float &x, float &y) {
+    using namespace sengekis;
+    if (!Steered(b)) {
+        return false;
+    }
+    const int32_t across = RamS32(b, kShipP1 + kFieldAcross), down = RamS32(b, kShipP1 + kFieldDown);
+    const int view = CameraThere(b) ? ViewWhole(CameraStep(RamS32(b, kCamera), CameraGoal(b, across))) : RamS32(b, kView) >> 16;
+    x = 320.0f - static_cast<float>(down) / 65536.0f;
+    y = 240.0f - (static_cast<float>(across) / 65536.0f - static_cast<float>(view));
+    return true;
+}
+// Touch movement 1:1 (Game::moveShip): player 1's ship put where (x, y) is in the picture, within the steering's edges.
+// The camera follows the ship a frame behind and a little at a time, so it is put as well: where it leaves the view's
+// whole pixels as they will be once it has come to the ship, from this frame on (the ship's place is put by them), and
+// from where the frame's step towards the place put keeps it there. The ship's place then is the one put and the
+// game's own step in the frame (the stick held as the port holds it: towards a place further than a step, otherwise
+// as the frame before)
+bool MoveShip(Board &b, float &x, float &y, bool put) {
+    using namespace sengekis;
+    if (!Steered(b)) {
+        return false;
+    }
+    const auto sign = [](int32_t n) { return (n > 0) - (n < 0); };
+    const float acrossAsked = 240.0f - y;
+    const int32_t down = std::clamp(static_cast<int32_t>(std::lround((320.0f - x) * 65536.0f)), kDownEdges[0] * 65536,
+                                    (kDownEdges[1] + 1) * 65536 - 1);
+    int32_t step = 0;
+    if (put) {
+        float nowX = 0, nowY = 0;
+        ShipAt(b, nowX, nowY);
+        const float least = static_cast<float>(kDiagonal) / 65536.0f - 0.5f;
+        const auto way = [least](float asked, float now, int before) { return asked - now >= least ? 1 : now - asked >= least ? -1 : before; };
+        const int acrossWay = way(acrossAsked, 240.0f - nowY, sign(RamS32(b, kShipP1 + kSpeedAcross)));
+        const int downWay = way(static_cast<float>(down) / 65536.0f, 320.0f - nowX, sign(RamS32(b, kShipP1 + kSpeedDown)));
+        step = acrossWay * (downWay ? kDiagonal : kStraight);
+    }
+    const auto acrossBy = [acrossAsked](int view) {
+        return std::clamp(static_cast<int32_t>(std::lround((acrossAsked + static_cast<float>(view)) * 65536.0f)),
+                          kAcrossEdges[0] * 65536, (kAcrossEdges[1] + 1) * 65536 - 1);
+    };
+    // (the view's whole pixels once the camera has come to the ship after the step: of those near, the one the place put
+    // by them leads to; the nearest the view now, where two do)
+    const int viewNow = RamS32(b, kView) >> 16;
+    const bool there = CameraThere(b), set = !there || Ram32(b, kCameraSet) != 0;
+    int view = viewNow;
+    if (set) {
+        view = there ? ViewWhole(CameraStep(RamS32(b, kCamera), CameraGoal(b, 0))) : viewNow;
+    } else {
+        const int guess = static_cast<int>(std::floor((acrossAsked + static_cast<float>(step) / 65536.0f) / 3.0f));
+        bool found = false;
+        for (int v = guess - 3; v <= guess + 3; v++) {
+            if (ViewWhole(CameraGoal(b, acrossBy(v) + step)) == v && (!found || std::abs(v - viewNow) < std::abs(view - viewNow))) {
+                view = v;
+                found = true;
+            }
+        }
+    }
+    const int32_t across = acrossBy(view);
+    x = 320.0f - static_cast<float>(down) / 65536.0f;
+    y = 240.0f - (static_cast<float>(across) / 65536.0f - static_cast<float>(view));
+    if (put) {
+        if (!set) {
+            // (the camera: at the ship after the step, or past it, away from the place put, as far as keeps the frame's
+            // step towards that place within the view's pixel)
+            const int start = CameraGoal(b, across), end = CameraGoal(b, across + step);
+            const int away = end >= start ? 1 : -1;
+            int camera = end;
+            for (int c = end; ViewWhole(c) == view; c += away) {
+                if (ViewWhole(CameraStep(c, start)) == view) {
+                    camera = c;
+                    break;
+                }
+            }
+            WriteRam32(b, kCamera, static_cast<uint32_t>(camera));
+        }
+        WriteRam32(b, kShipP1 + kFieldAcross, static_cast<uint32_t>(across));
+        WriteRam32(b, kShipP1 + kFieldDown, static_cast<uint32_t>(down));
+        WriteRam16(b, kShipP1 + 4, static_cast<uint16_t>((across >> 16) - view));
+        WriteRam16(b, kShipP1 + 6, static_cast<uint16_t>(down >> 16));
+    }
+    return true;
+}
 } // namespace
 
 const Game &ThisGame() {
@@ -175,6 +304,8 @@ const Game &ThisGame() {
                 return false; // (the game's own code goes on)
             }, &board);
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

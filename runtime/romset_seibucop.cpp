@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // A set of Seibu's board with the COP (machine/seibucop.h), laid out as MAME's raiden2.cpp does: the program from a pair of
-// ROMs, a byte of each word, the text's tiles (`chars`), the layers' (`tiles`), the sprites' (two pairs, a word of each long),
+// ROMs, a byte of each word (Raiden DX's, `seibucop_dx = 1`, from four, a byte of each long), the text's tiles (`chars`), the layers' (`tiles`), the sprites' (two pairs, a word of each long),
 // the Z80's program and the two OKIs' samples. The sprites are scrambled in their ROMs: each long is turned round, its bits
 // moved about and a key added with only some of the carries passed on, all by its place. The tables (third_party/seibu_sprite_tables.h) are those of
 // MAME's r2crypt.cpp (BSD-3-Clause; Andreas Naive, Olivier Galibert), who worked the scrambling out.
@@ -114,15 +114,18 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuCop &board
             return true;
         };
         std::vector<Bytes> main, chars, tiles, sprites, z80, sound;
-        if (!files("program", {0x80000, 0x80000}, main) || !files("chars", {0x20000}, chars) ||
+        const bool dx = value("seibucop_dx") == "1";
+        if (!(dx ? files("program", {0x80000, 0x80000, 0x80000, 0x80000}, main) : files("program", {0x80000, 0x80000}, main)) || !files("chars", {0x20000}, chars) ||
             !files("tiles", {0x200000, 0x200000}, tiles) || !files("sprites", {0x200000, 0x200000, 0x200000, 0x200000}, sprites) ||
             !files("z80", {0x10000}, z80) || !files("sound", {0x40000, 0x40000}, sound)) {
             continue;
         }
-        board.program.resize(0x100000);
-        for (size_t i = 0; i < 0x80000; i++) {
-            board.program[i * 2] = main[0][i];
-            board.program[i * 2 + 1] = main[1][i];
+        board.dx = dx;
+        board.program.resize(main.size() * 0x80000);
+        for (size_t n = 0; n < main.size(); n++) {
+            for (size_t i = 0; i < 0x80000; i++) {
+                board.program[i * main.size() + n] = main[n][i];
+            }
         }
         Decode(chars[0], 8, board.text);
         tiles[0].insert(tiles[0].end(), tiles[1].begin(), tiles[1].end());

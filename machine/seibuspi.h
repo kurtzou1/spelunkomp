@@ -23,6 +23,7 @@
 
 #include "i386.h"
 #include "inputs.h"
+#include "scene_tap.h"
 #include "seibuspi_sound.h"
 
 #include <cstdint>
@@ -96,6 +97,8 @@ public:
         Draw();
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // (for the tools: layers left out of the picture, as the layer enable register's bits: 1 back, 2 middle, 4 fore, 8 text, 0x10 sprites)
     uint32_t layersOff = 0;
     // The frames the game sent a new sprite list in (a sprite DMA): none in a frame is a late one
@@ -212,9 +215,14 @@ private:
     std::vector<uint32_t> m_picture;
     std::vector<uint16_t> m_spriteLine; // the sprite chip's output: pen and priority, 320 x 240
     void Draw();
-    void DrawSprites();
-    void DrawLayer(int layer, bool opaque);
-    void BlendSprites(int priority);
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void Compose();
+    static constexpr int kSplitFill = 0; // (the tap's number for the back layer's clear pen)
+    int m_splitAs = 0;                   // (and for what is being drawn)
+    template <bool kSplit> void DrawSprites();
+    template <bool kSplit> void DrawLayer(int layer, bool opaque);
+    template <bool kSplit> void BlendSprites(int priority);
     void Blend(uint32_t &dest, uint32_t pen) const;
     bool m_alpha[0x2000] = {};
 };

@@ -5,6 +5,7 @@
 #include "rdft.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace spelunk {
 
@@ -132,6 +133,112 @@ namespace {
             }
         }
     }
+    // --- Touch movement 1:1 ---
+    int32_t Long(const Board &board, uint32_t address) {
+        return static_cast<int32_t>(Dword(board, address));
+    }
+    void PutLong(Board &board, uint32_t address, int32_t value) {
+        for (uint32_t i = 0; i < 4; i++) {
+            board.ram[(address + i) & (board.ram.size() - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (8 * i));
+        }
+    }
+    // Player 1's ship steered by the player: in a game (not the attract show's), player 1 alone in (with both, the camera
+    // follows their middle), the stick steering its ship, the camera there
+    uint32_t SteeredShip(const Board &board) {
+        if (Byte(board, kDemonstration) != 0 || Byte(board, kPlayer1) != 2 || Byte(board, kPlayer1 + kPlayerSize) == 2 ||
+            Byte(board, kCamera + kCameraDrawn) != 1) {
+            return 0;
+        }
+        const uint32_t ship = Dword(board, kPlayer1 + kShipObjectOffset);
+        return IsObject(ship) && Dword(board, ship + kShipControl) == kShipSteered ? ship : 0;
+    }
+    // Whether the camera follows the players across: its routine of the moment calls kFollowing first
+    bool Following(const Board &board) {
+        const uint32_t at = Dword(board, kCamera + kCameraRoutine) - 0x200000;
+        if (at + 5 > board.program.size() || board.program[at] != 0xE8) {
+            return false;
+        }
+        uint32_t by = 0;
+        for (uint32_t i = 0; i < 4; i++) {
+            by |= static_cast<uint32_t>(board.program[at + 1 + i]) << (8 * i);
+        }
+        return at + 0x200000 + 5 + by == kFollowing;
+    }
+    // Player 1's ship's place (Game::shipAt), in the board's picture (on its side: x along, y across)
+    bool ShipAt(const Board &board, float &x, float &y) {
+        const uint32_t ship = SteeredShip(board);
+        if (!ship) {
+            return false;
+        }
+        x = static_cast<float>(Long(board, ship + kShipAlong)) / 65536.0f - static_cast<float>(Signed(board, kCamera + kCameraAlong));
+        y = static_cast<float>(Long(board, ship + kShipAcross)) / 65536.0f - static_cast<float>(Long(board, kCamera + kCameraAcross) >> 16);
+        return true;
+    }
+    // The camera's step across as the game keeps it (kCameraWent), where 1:1 has put it since: from where it was drawn last
+    // (kScrollX), the way it was put counted in, so that the backgrounds that go by that step go with it. Told by the
+    // board's own RAM: a frame run unseen and taken back changes nothing
+    constexpr uint64_t kNever = ~uint64_t(0), kLateMost = 8; // (the game's own frame can take a few of the board's)
+    uint64_t g_cameraPutIn = kNever;
+    void CameraWent(I386 &cpu, void *context) {
+        const Board &board = *static_cast<const Board *>(context);
+        if (g_cameraPutIn != kNever && board.frame <= g_cameraPutIn + kLateMost && g_cameraPutIn <= board.frame + kLateMost &&
+            cpu.Reg(I386::EBP) == kCamera) {
+            const uint16_t went = static_cast<uint16_t>(Word(board, kCamera + kCameraAcross + 2) - Word(board, kScrollX));
+            cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
+        }
+    }
+    // Touch movement 1:1 (Game::moveShip): player 1's ship put where (x, y) is in the picture, within the steering's
+    // edges. While the camera follows, it is put as well, the ship by it: as far along its way as the ship's place
+    // after the frame's step is along its own (as the stick keeps them; the stick held as the port holds it: towards a
+    // place further than a step, otherwise as the frame before). The camera takes its step by the stick a frame late
+    // (it moves before the stick is read): it is put a step back from there by the stick as the frame before left it,
+    // and where a step more by this frame's stick, which it takes the frame after (with the finger held still, the
+    // port puts nothing then), leaves its whole pixels as they are
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        const uint32_t ship = SteeredShip(board);
+        if (!ship) {
+            return false;
+        }
+        const auto fixed = [](float f) { return static_cast<int32_t>(std::lround(f * 65536.0f)); };
+        const int left = static_cast<int>(Dword(board, kCameraEdges[0])), right = static_cast<int>(Dword(board, kCameraEdges[1]));
+        const float along = std::clamp(x, static_cast<float>(kAlongEdges[0]), static_cast<float>(kAlongEdges[1]));
+        const float across = std::clamp(y, static_cast<float>(kFieldEdges[0]), static_cast<float>(kFieldEdges[0] + kPictureAcross));
+        const auto ways = [&](uint32_t stick) { return (stick & kStickRight) ? 1 : (stick & kStickLeft) ? -1 : 0; };
+        const int late = ways(Dword(board, kPlayer1 + kStickOffset));
+        const int32_t cameraStep = Long(board, kCamera + kCameraStep);
+        int32_t camera = Long(board, kCamera + kCameraAcross), after = camera;
+        if (late < 0) {
+            after = (after - cameraStep) >> 16 < left ? left * 65536 : after - cameraStep;
+        } else if (late > 0) {
+            after = (after + cameraStep) >> 16 > right ? right * 65536 : after + cameraStep;
+        }
+        if (put && Following(board) && right > left) {
+            float nowX = 0, nowY = 0;
+            ShipAt(board, nowX, nowY);
+            const float step = static_cast<float>(Long(board, ship + kShipStepAcross)) / 65536.0f, least = step - 0.5f;
+            const int way = across - nowY >= least ? 1 : nowY - across >= least ? -1 : late;
+            const float to = std::clamp(across + step * static_cast<float>(way), static_cast<float>(kFieldEdges[0]),
+                                        static_cast<float>(kFieldEdges[0] + kPictureAcross));
+            const int32_t rest = std::clamp(fixed(static_cast<float>(left) + (to - static_cast<float>(kFieldEdges[0])) *
+                                                                                   static_cast<float>(right - left) / kPictureAcross),
+                                            left * 65536, right * 65536);
+            after = (rest & ~0xFFFF) | (way > 0 ? 0 : way < 0 ? 0xFFFF : rest & 0xFFFF);
+            camera = after - cameraStep * late;
+        }
+        const int32_t shipAcross = fixed(across) + (after >> 16) * 65536;
+        const int32_t shipAlong = fixed(along) + Signed(board, kCamera + kCameraAlong) * 65536;
+        x = along;
+        y = static_cast<float>(shipAcross) / 65536.0f - static_cast<float>(after >> 16);
+        if (put) {
+            if (camera != Long(board, kCamera + kCameraAcross)) {
+                PutLong(board, kCamera + kCameraAcross, camera);
+                g_cameraPutIn = board.frame;
+            }
+            PutLong(board, ship + kShipAcross, shipAcross);
+            PutLong(board, ship + kShipAlong, shipAlong);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -179,6 +286,14 @@ const Game &ThisGame() {
             before(board, values);
             FreePlay(board, values[0] != 0);
         };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            board.cpu.SetHook(kCameraWent, CameraWent, &board);
+        };
+        g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_cameraPutIn); };
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

@@ -14,12 +14,17 @@
 //   --peek ADDR:BYTES,...   those values of RAM (low byte first) after each frame, with --boxes the frame's boxes
 //   --trace-pc N   the two CPUs' program counters each N frames
 //   --dump-program FILE   the main CPU's program, unscrambled, and the sub CPU's after it (for a disassembler)
+//   --load-program FILE   such a file in place of the set's program   --controls-log FILE   what the board reads each frame, in
+//                   hex (both for tools/reference)   --random-by-frame   the COP's random numbers are the frame's
 //   --state-out FILE   the board's state at the end
+//   --scores FILE   the rankings kept, as the saves folder keeps them (scores.bin, runtime/score_table.h): put back where
+//                   the file is there, written as the game makes new ones
 //   environment SPELUNK_BREAK=PC,... and SPELUNK_BREAK_SUB (hex)   prints a CPU's registers each time it is there
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the CPU, its pc and the value
 #include "../machine/board.h"
 #include "../runtime/game.h"
 #include "../runtime/romset.h"
+#include "../runtime/score_table.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -109,8 +114,8 @@ int main(int argc, char **argv) {
     uint64_t ramEvery = 1;
     uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
     uint32_t autoStick = 0;
-    std::string stateOut, programOut, ramLog;
-    bool rawShots = false;
+    std::string stateOut, programOut, programIn, ramLog, scoresPath, controlsLog;
+    bool rawShots = false, randomByFrame = false;
     std::map<uint64_t, std::string> shots, dumps, soundDumps;
     std::vector<Held> held;
     struct Poke {
@@ -166,6 +171,14 @@ int main(int argc, char **argv) {
             programOut = next();
         } else if (a == "--state-out") {
             stateOut = next();
+        } else if (a == "--load-program") {
+            programIn = next();
+        } else if (a == "--random-by-frame") {
+            randomByFrame = true;
+        } else if (a == "--controls-log") {
+            controlsLog = next();
+        } else if (a == "--scores") {
+            scoresPath = next();
         } else if (a == "--features") {
             featureList = next();
         } else if (a == "--boxes") {
@@ -228,6 +241,35 @@ int main(int argc, char **argv) {
     if (!dipList.empty()) {
         board->dips[0] = static_cast<uint16_t>(strtoul(dipList.c_str(), nullptr, 16));
     }
+    // (--load-program FILE: the program as --dump-program writes it, in place of the set's: the same patched one can be given to
+    // tools/reference/raiden and raiden2)
+    if (!programIn.empty()) {
+        std::vector<uint8_t> all;
+        if (FILE *in = fopen(programIn.c_str(), "rb")) {
+            for (int c = fgetc(in); c != EOF; c = fgetc(in)) {
+                all.push_back(static_cast<uint8_t>(c));
+            }
+            fclose(in);
+        }
+        size_t size = board->program.size();
+#ifndef SPELUNK_SEIBUCOP
+        size += board->subProgram.size();
+#endif
+        if (all.size() != size) {
+            fprintf(stderr, "%s is not this board's program\n", programIn.c_str());
+            return 1;
+        }
+        std::copy_n(all.begin(), board->program.size(), board->program.begin());
+#ifndef SPELUNK_SEIBUCOP
+        std::copy(all.begin() + static_cast<std::ptrdiff_t>(board->program.size()), all.end(), board->subProgram.begin());
+#endif
+        board->Reset();
+    }
+#ifdef SPELUNK_SEIBUCOP
+    board->randomByFrame = randomByFrame;
+#endif
+    // (--controls-log FILE: what the board reads each frame, for the same)
+    FILE *controls = controlsLog.empty() ? nullptr : fopen(controlsLog.c_str(), "w");
     if (!programOut.empty()) {
         std::vector<uint8_t> both = board->program;
         #ifndef SPELUNK_SEIBUCOP
@@ -248,6 +290,9 @@ int main(int argc, char **argv) {
                 name.resize(equals);
             }
             if (const size_t at = FeatureIndex(name); at < features.size()) {
+                if (!FeatureTakes(at, value)) {
+                    return 2;
+                }
                 features[at] = value;
             } else {
                 fprintf(stderr, "no feature %s\n", name.c_str());
@@ -269,7 +314,8 @@ int main(int argc, char **argv) {
             which.SetHook(pc, [](V30 &cpu, void *context) {
                 const Board &b = *static_cast<const Board *>(context);
                 const uint32_t stack = (cpu.Seg(V30::SS) * 16u + cpu.Reg(V30::SP)) + (&cpu != &b.cpu ? 0x10000 : 0);
-                fprintf(stderr, "break frame %llu pc %05X ret %02X%02X", static_cast<unsigned long long>(b.frame),
+                fprintf(stderr, "break frame %llu clock %llu pc %05X ret %02X%02X", static_cast<unsigned long long>(b.frame),
+                        static_cast<unsigned long long>(cpu.cycles),
                         (cpu.Seg(V30::PS) * 16u + cpu.Ip()) & 0xFFFFF, b.ram[(stack + 1) & 0xFFFF], b.ram[stack & 0xFFFF]);
                 static const char *const kNames[] = {"aw", "cw", "dw", "bw", "sp", "bp", "ix", "iy"};
                 for (int r = 0; r < 8; r++) {
@@ -278,6 +324,24 @@ int main(int argc, char **argv) {
                 fprintf(stderr, " ds1=%04X ds0=%04X\n", cpu.Seg(V30::DS1), cpu.Seg(V30::DS0));
             }, board.get());
             p = *end ? end + 1 : end;
+        }
+    }
+    ScoreTable scores;
+    if (!scoresPath.empty()) {
+        if (!scores.Declare(config["score_table"], config["score_high"]) || !scores.Any()) {
+            fprintf(stderr, "game.cfg has no score_table that can be read\n");
+            return 2;
+        }
+        std::vector<uint8_t> kept;
+        if (FILE *in = fopen(scoresPath.c_str(), "rb")) {
+            for (int c = fgetc(in); c != EOF; c = fgetc(in)) {
+                kept.push_back(static_cast<uint8_t>(c));
+            }
+            fclose(in);
+            if (!scores.Read(kept)) {
+                fprintf(stderr, "%s is not this game's score table\n", scoresPath.c_str());
+                return 2;
+            }
         }
     }
     const int rotate = atoi(config["rotate"].c_str());
@@ -327,7 +391,34 @@ int main(int argc, char **argv) {
                 ThisGame().beforeFrame(*board, features);
             }
         }
+        if (controls) {
+            auto held = [&](int player) {
+                const uint32_t in = board->inputs[player];
+                uint32_t bits = (in & kInUp ? 0x01u : 0) | (in & kInDown ? 0x02u : 0) | (in & kInLeft ? 0x04u : 0) | (in & kInRight ? 0x08u : 0) |
+                                (in & kInButton1 ? 0x10u : 0) | (in & kInButton2 ? 0x20u : 0);
+#ifdef SPELUNK_SEIBUCOP
+                bits |= board->dx && in & kInButton3 ? 0x40u : 0;
+#else
+                bits |= board->system & (player ? kSysStart2 : kSysStart1) ? 0x80u : 0;
+#endif
+                return 0xFFu & ~bits;
+            };
+            fprintf(controls, "%02X %02X %X %04X", held(0), held(1),
+                    (board->system & kSysCoin1 ? 1u : 0) | (board->system & kSysCoin2 ? 2u : 0) | (board->system & kSysService ? 4u : 0),
+                    static_cast<unsigned>(board->dips[0] & ~board->dipsOn[0]));
+#ifdef SPELUNK_SEIBUCOP
+            fprintf(controls, " %04X", 0xFFFFu & ~((board->system & kSysStart1 ? 1u : 0) | (board->system & kSysStart2 ? 2u : 0) | (board->system & kSysService ? 8u : 0)));
+#endif
+            fprintf(controls, "\n");
+        }
+        if (scores.Any()) {
+            scores.BeforeFrame(board->ram.data(), 0);
+        }
         board->RunFrame();
+        if (scores.Any() && scores.Look(board->ram.data(), 0)) {
+            const std::vector<uint8_t> data = scores.File();
+            WriteFileBytes(scoresPath, data.data(), data.size());
+        }
         if (withGame && ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
         }
@@ -397,6 +488,9 @@ int main(int argc, char **argv) {
     }
     if (hashes) {
         fclose(hashes);
+    }
+    if (controls) {
+        fclose(controls);
     }
     if (ramFile) {
         fclose(ramFile);

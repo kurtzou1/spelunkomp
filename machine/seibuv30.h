@@ -22,6 +22,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 #include "seibuv30_sound.h"
 #include "v30.h"
 
@@ -109,6 +110,8 @@ public:
     }
     void Redraw(); // (from the RAM as it is now)
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // One frame less (Input latency): the sprites as the game leaves them this frame shown in this frame's picture, not
     // the next one's; nothing the game sees changed
     bool oneFrameLess = false;
@@ -154,6 +157,9 @@ private:
     // (seibuv30_video.cpp)
     void DrawLinesTo(int line);
     void DrawLine(int y, const uint8_t *list);
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void ComposeLine(int y, const uint8_t *list);
     uint16_t Word(uint32_t at) const {
         return static_cast<uint16_t>(ram[at] | ram[at + 1] << 8);
     }

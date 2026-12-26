@@ -4,6 +4,7 @@
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/raizing_boxes.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/toaplan_touch.h"
 #include "kingdmgp.h"
 
 namespace spelunk {
@@ -28,6 +29,14 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) {
             const int stage = board.ram[kingdmgp::kCourse & 0xFFFF];
             return playing(board) && stage < kingdmgp::kStages ? stage : -1;
+        };
+        // (the ship from its record: the touch controls look for it as the game reads its inputs, when the list the boxes
+        // come from has just been swapped for an empty one)
+        g.shipAt = [](const Board &board, float &x, float &y) {
+            static const toaplan_touch::Ship ship{kingdmgp::kPlayer1, 0xFFFF, kingdmgp::kShipAlong, kingdmgp::kShipAcross, {}, {},
+                                                  [](const Board &b) { return playing(b) && (raizing::Word(b, kingdmgp::kPlayer1) & 0x8000); },
+                                                  nullptr, kingdmgp::kPictureAlong, kingdmgp::kPictureAcross};
+            return toaplan_touch::ShipAt(board, ship, x, y);
         };
         for (int i = 0; i < kingdmgp::kStages; i++) {
             g.stageNames.push_back("Course " + std::to_string(i + 1));

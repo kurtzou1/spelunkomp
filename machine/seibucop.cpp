@@ -43,7 +43,8 @@ void SeibuCop::BeamTo(uint64_t time) {
 
 void SeibuCop::Store(uint32_t at, uint8_t value) {
     if (at <= watchHi && at >= watchLo) {
-        fprintf(stderr, "write frame %llu line %lld main pc %05X [%05X] = %02X\n", static_cast<unsigned long long>(frame),
+        fprintf(stderr, "write frame %llu clock %llu line %lld main pc %05X [%05X] = %02X\n", static_cast<unsigned long long>(frame),
+                static_cast<unsigned long long>(cpu.AccessTime()),
                 (static_cast<long long>(cpu.AccessTime()) - static_cast<long long>(FrameStart(frame))) / static_cast<long long>(kLineCycles),
                 cpu.Pc(), at, value);
     }
@@ -53,11 +54,8 @@ void SeibuCop::Store(uint32_t at, uint8_t value) {
 // --- the CPU's side ---
 
 uint8_t SeibuCop::Read8(uint32_t address) {
-    if (address >= 0x40000) {
-        return program[address];
-    }
     if (address >= 0x20000) {
-        return program[address - (m_bank.program ? 0x20000 : 0)];
+        return Rom(address);
     }
     if (address >= kRegisters && address < 0x800) {
         return static_cast<uint8_t>(Register(address & ~1u) >> (address & 1 ? 8 : 0));
@@ -94,7 +92,7 @@ void SeibuCop::Write16(uint32_t address, uint16_t value) {
     Write8((address + 1) & 0xFFFFF, static_cast<uint8_t>(value >> 8));
 }
 uint8_t SeibuCop::Fetch8(uint32_t address) {
-    return address >= 0x40000 ? program[address] : address >= 0x20000 ? program[address - (m_bank.program ? 0x20000 : 0)] : ram[address];
+    return address >= 0x20000 ? Rom(address) : ram[address];
 }
 uint8_t SeibuCop::InterruptAck() {
     cpu.SetIrq(false);
@@ -117,6 +115,7 @@ uint16_t SeibuCop::Controls() {
         bits |= in & kInRight ? 0x08 : 0;
         bits |= in & kInButton1 ? 0x10 : 0;
         bits |= in & kInButton2 ? 0x20 : 0;
+        bits |= dx && in & kInButton3 ? 0x40 : 0;
         held |= bits << (player * 8);
     }
     return static_cast<uint16_t>(~held);
@@ -142,7 +141,7 @@ uint16_t SeibuCop::Register(uint32_t address) {
     case 0x5A0:
     case 0x5A2:
     case 0x5A4:
-    case 0x5A6: return static_cast<uint16_t>(cpu.AccessTime() % (Word(0x42C) + 1u)); // (random, up to the most the game set)
+    case 0x5A6: return static_cast<uint16_t>((randomByFrame ? frame & 0xFFFF : cpu.AccessTime()) % (Word(0x42C) + 1u)); // (random, up to the most the game set)
     case 0x5B0: return m_cop.status;
     case 0x5B2: return m_cop.distance;
     case 0x5B4: return m_cop.angle;
@@ -169,7 +168,14 @@ void SeibuCop::Written(uint32_t address, bool low, bool high) {
     }
     const unsigned mode = Word(0x47E) & 0x1FF;
     switch (address) {
-    case 0x470: m_bank.front = static_cast<uint8_t>(4 | value >> 14); break;
+    case 0x470:
+        if (dx) {
+            m_bank.front = static_cast<uint8_t>(4 | (value >> 4 & 3));
+            m_bank.program = static_cast<uint8_t>(value >> 12);
+        } else {
+            m_bank.front = static_cast<uint8_t>(4 | value >> 14);
+        }
+        break;
     case 0x478: m_cop.dmaSource[mode] = value; break;
     case 0x47A: m_cop.dmaSize[mode] = value; break;
     case 0x47C: m_cop.dmaTo[mode] = value; break;
@@ -182,7 +188,7 @@ void SeibuCop::Written(uint32_t address, bool low, bool high) {
         break;
     case 0x6C6: m_cop.spriteTo = value; break;
     case 0x6CA:
-        if (high) {
+        if (high && !dx) {
             m_bank.program = value >> 15; // (1: the ROM's first 128 KB at 20000)
         }
         break;

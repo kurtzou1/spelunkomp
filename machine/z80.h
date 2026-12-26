@@ -5,8 +5,9 @@
 // ICS2115 on its I/O ports (machine/pgm.h).
 //
 // An interpreter: Step runs one instruction (or takes the interrupt) and says how many clock cycles it took.
-// The undocumented halves of IX and IY and the undocumented flag bits are there; the undocumented block
-// I/O flags are not (the board has nothing on the I/O ports).
+// The undocumented halves of IX and IY and the undocumented flag bits are there, the block I/O instructions' flags
+// too: S, Z and X/Y from B after its decrement, N from the byte moved, H and C from its sum's carry out of bit 7,
+// and P/V from the sum's low three bits and B. The repeating forms' extra M-cycle that rewrites them is not modelled.
 #pragma once
 
 #include <cstdint>

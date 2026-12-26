@@ -30,6 +30,15 @@ namespace {
     };
     constexpr FlagTable kFlags;
 
+    // The flags of the block I/O instructions: S, Z and X/Y from B after its decrement, N from the byte moved, H and C
+    // set together when its sum with `add` (C + 1 for ini, C - 1 for ind, L after HL's step for outi/outd) carries out
+    // of bit 7, and P/V the parity of the sum's low three bits exclusive-ored with B
+    uint8_t BlockIoFlags(uint8_t b, uint8_t value, uint8_t add) {
+        const unsigned sum = value + add;
+        return static_cast<uint8_t>((kFlags.szp[b] & ~kPV) | ((value & 0x80) ? kN : 0) |
+                                    ((sum & 0x100) ? (kH | kC) : 0) | (kFlags.szp[(sum & 7) ^ b] & kPV));
+    }
+
     // (by opcode, 16 to a row; conditional ones as when the condition fails)
     // clang-format off
     constexpr uint8_t kCycles[256] = {
@@ -808,10 +817,12 @@ void Z80::ExecuteED() {
             }
             return;
         case 2: { // ini ind inir indr
-            Wr(HL(), bus.In(BC()));
+            const uint8_t value = bus.In(BC());
+            Wr(HL(), value);
             SetHL(static_cast<uint16_t>(HL() + step));
             r[0]--;
-            f = static_cast<uint8_t>((f & kC) | kN | (r[0] == 0 ? kZ : 0));
+            // (the sum is with C + 1 for ini and C - 1 for ind: the step's sign)
+            f = BlockIoFlags(r[0], value, static_cast<uint8_t>(r[1] + step));
             if (repeat && r[0]) {
                 pc -= 2;
                 m_cycles += 5;
@@ -823,7 +834,7 @@ void Z80::ExecuteED() {
             r[0]--;
             bus.Out(BC(), value);
             SetHL(static_cast<uint16_t>(HL() + step));
-            f = static_cast<uint8_t>((f & kC) | kN | (r[0] == 0 ? kZ : 0));
+            f = BlockIoFlags(r[0], value, r[5]); // (the sum is with L after HL's step)
             if (repeat && r[0]) {
                 pc -= 2;
                 m_cycles += 5;

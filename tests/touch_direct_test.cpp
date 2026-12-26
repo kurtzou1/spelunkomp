@@ -15,7 +15,7 @@ int main() {
     constexpr uint32_t kUp = 1, kDown = 2, kLeft = 4, kRight = 8;
     TouchControls pad("Shot|Bomb");
     float shipX = 100, shipY = 100, edge = 1e9f;
-    bool can = true;
+    bool can = true, busy = false;
     int puts = 0;
     TouchControls::Ship ship;
     ship.where = [&](float &x, float &y) {
@@ -39,6 +39,7 @@ int main() {
         }
         return true;
     };
+    ship.busy = [&] { return busy; };
     pad.SetShip(ship);
     pad.Follow(true);
     pad.Direct(true);
@@ -71,12 +72,17 @@ int main() {
         assert(frame() == kRight);
         assert(near(shipX, 160 + 5.0f * i, i >= 3 ? 0.01f : 0.7f));
     }
-    // Against the edge of its play (the game holds it at 200): the finger's further way forgotten, and back at once
+    // Against the edge of its play (the game holds it at 200): the finger's further way forgotten, and back at once; the
+    // stick still pushed that way meanwhile, and the ship held there as the view, going on, takes it back
     edge = 200;
     finger(SDL_EVENT_FINGER_MOTION, 620, 210);
     frame();
     assert(near(shipX, 200));
-    assert(frame() == 0 && near(shipX, 200));
+    for (int i = 0; i < 20; i++) {
+        assert(frame() == kRight && near(shipX, 200));
+        shipX -= i % 3;
+    }
+    frame();
     finger(SDL_EVENT_FINGER_MOTION, 610, 210);
     assert(frame() == kLeft && near(shipX, 190));
     edge = 1e9f;
@@ -91,6 +97,30 @@ int main() {
     finger(SDL_EVENT_FINGER_MOTION, 650, 215);
     assert(frame() == (kRight | kDown));
     assert(near(shipX, 130, 0.3f) && near(shipY, 205, 0.3f));
+    // The game slowed down, its frame taking two or three of the screen's: nothing put, and the stick as it was, until it is
+    // done; and no way of the finger's lost, whatever its speed
+    for (int speed = 1; speed <= 40; speed++) {
+        const float from = shipX, each = 0.17f * static_cast<float>(speed);
+        for (int i = 1; i <= 90; i++) {
+            finger(SDL_EVENT_FINGER_MOTION, 650 + each * static_cast<float>(i), 215);
+            const uint32_t stick = frame();
+            busy = true;
+            const int put = puts;
+            for (int more = 0; more < i % 3; more++) {
+                finger(SDL_EVENT_FINGER_MOTION, 650 + each * (static_cast<float>(i) + 0.3f * static_cast<float>(more)), 215);
+                assert(pad.Read(false) == stick && puts == put);
+            }
+            busy = false;
+        }
+        finger(SDL_EVENT_FINGER_MOTION, 650 + each * 90, 215);
+        frame();
+        frame();
+        assert(near(shipX - from, each * 90, 0.6f));
+        finger(SDL_EVENT_FINGER_MOTION, 650, 215);
+        frame();
+        frame();
+        frame();
+    }
     // In the menu: a stick, nothing put
     const int before = puts;
     finger(SDL_EVENT_FINGER_MOTION, 700, 215);
@@ -135,8 +165,9 @@ int main() {
     {
         TouchControls slow("Shot|Bomb");
         float placeX = 100, placeY = 100, seenX = 100, seenY = 100;
-        int frames = 0;
+        int frames = 0, takes = 1;
         TouchControls::Ship s = ship;
+        s.busy = [&] { return frames % takes != 0; };
         s.where = [&](float &x, float &y) {
             x = seenX;
             y = seenY;
@@ -165,6 +196,8 @@ int main() {
         };
         for (int every : {2, 3}) {
             const float fromX = seenX, fromY = seenY;
+            frames = 0;
+            takes = every;
             slow.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
             slowFrame(every);
             for (int i = 1; i <= 60; i++) {

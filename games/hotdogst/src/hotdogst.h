@@ -86,4 +86,26 @@ constexpr int kShotCount = 10, kMoreShotCount = 16;
 // picture's flip (the board's is upside down and mirrored: x 384 less that, y 240 less)
 constexpr uint32_t kShift = 0x3087B2;
 
+// --- Touch movement 1:1 (Game::moveShip) ---
+// The ship's task steers it (00E506: not while it flies in or off, kFlying, or once hit): the stick's direction (00E6F2,
+// one of eight, or 0x40 for none) at the object's +0x20 and its speed at +0x22, which 00A7CA moves it by: the direction's
+// pair from the table at 00A834 times the speed, over 32 (rounded down), added to +6 and +4. The pair for the eight
+// directions (0, 8, ... 0x38): 128 straight, 91 each way on a diagonal
+constexpr uint32_t kShipDirection = 0x20, kShipSpeed = 0x22;
+constexpr int kDirectionNone = 0x40;
+constexpr int kAcrossTimes[8] = {0, 91, 128, 91, 0, -91, -128, -91}, kAlongTimes[8] = {128, 91, 0, -91, -128, -91, 0, 91};
+constexpr int kStraight = 128, kDiagonal = 91;
+// Then (00E7D8) it is kept within edges: +4 within these, and +6 within two words that the picture's shift sets each
+// frame (00DACE: the shift x 64, plus 0x2280 and 0x5980), so that in the picture the ship stays within the same edges
+// as the stage scrolls across
+constexpr int kAlongEdges[2] = {0x1600, 0x6800};
+constexpr uint32_t kAcrossEdges[2] = {0x3087BA, 0x3087BC};
+constexpr int kAcrossEdgesAt[2] = {0x2280, 0x5980};
+// The shift (00DAF4, as the frame ends: after the ships have moved) goes one a frame towards where player 1's ship is
+// across (+6), over 256, less 0x40 (the middle of the two ships' +6 with player 2 there too). Not while the stage holds
+// the picture (bit 7 of this byte), which lets the shift go back to 0 by one every fourth frame instead. The other
+// layers' shifts (kShift + 2 to + 6) are set from it there too
+constexpr uint32_t kShiftHeld = 0x30134B;
+constexpr int kShiftLess = 0x40;
+
 } // namespace spelunk::hotdogst

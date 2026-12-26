@@ -15,6 +15,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -95,9 +96,10 @@ struct Hw {
     bool PutFlash(const std::vector<uint8_t> &) {
         return false;
     }
-    // (no score table put back from outside)
-    uint8_t *ScoreRam(uint32_t &) {
-        return nullptr;
+    // Work RAM, at the V30's own addresses: the rankings are there, and lost at power off (runtime/score_table.h)
+    uint8_t *ScoreRam(uint32_t &base) {
+        base = 0;
+        return board->ram.data();
     }
     uint32_t SampleRate() const {
         return board->sound.SampleRate();
@@ -133,8 +135,36 @@ struct Hw {
     bool VramArt(const std::string &, int, std::vector<uint32_t> &, int &, int &) {
         return false;
     }
-    bool LayerArt(const std::string &, std::vector<uint32_t> &) {
-        return false;
+    // Side art's pictures of some of the board's layers alone (port/side_art.h: "layers back+front"), named as the scene
+    // export names them, back to front over the backdrop's colour; false: a name that is none of them
+    bool LayerArt(const std::string &names, std::vector<uint32_t> &out) {
+        std::vector<bool> want(kLayers, false);
+        for (size_t from = 0; from <= names.size();) {
+            const size_t to = std::min(names.find('+', from), names.size());
+            const std::string name = names.substr(from, to - from);
+            int which = 0;
+            while (which < kLayers && Layer(which).name != name) {
+                which++;
+            }
+            if (which == kLayers) {
+                fprintf(stderr, "side art: no layer \"%s\"\n", name.c_str());
+                return false;
+            }
+            want[which] = true;
+            from = to + 1;
+        }
+        const size_t size = static_cast<size_t>(kWidth) * kHeight;
+        std::vector<uint32_t> picture(size);
+        const SceneTap &tap = m_scene.Take<false>(*board, picture.data());
+        out.assign(size, tap.backdrop | 0xFF000000u);
+        for (int n = 0; n < kLayers; n++) {
+            for (size_t at = 0; want[n] && tap.layers[n].size() == size && at < size; at++) {
+                if (tap.layers[n][at]) {
+                    out[at] = tap.layers[n][at] | 0xFF000000u;
+                }
+            }
+        }
+        return true;
     }
     void ReadScreen(uint32_t *out) {
         board->Picture(out);
@@ -155,9 +185,37 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front.
+    // The two-V30 board: the back layer, the sprites under the front one, the front one, the sprites over it, the
+    // text. The COP board: the sprites of each priority among its three layers, the text
+    static constexpr int kLayers = kIsTwoV30 ? 5 : 8;
+    static const SplitLayer &Layer(int n) {
+        if constexpr (kIsTwoV30) {
+            static const SplitLayer kNames[] = {
+                {"back", "scroll", 16, ""}, {"sprites-behind", "objects", 16, ""}, {"front", "scroll", 16, ""},
+                {"sprites", "objects", 16, ""}, {"text", "scroll", 8, ""},
+            };
+            return kNames[n];
+        } else {
+            static const SplitLayer kNames[] = {
+                {"sprites-p0", "objects", 16, ""}, {"back", "scroll", 16, ""}, {"sprites-p1", "objects", 16, ""},
+                {"middle", "scroll", 16, ""}, {"sprites-p2", "objects", 16, ""}, {"front", "scroll", 16, ""},
+                {"sprites-p3", "objects", 16, ""}, {"text", "scroll", 8, ""},
+            };
+            return kNames[n];
+        }
+    }
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(scene, tap, Layer, [](uint32_t c) { return c; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -325,6 +383,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;

@@ -61,6 +61,7 @@ constexpr uint32_t kItemsRec = 0x1024A2, kItemCount = 4, kItemSize = 0x30;
 // Respawn in place (respawn.cpp; the places found by Japhei). kGameState's bits: 7 the attract show, 4 player 1 out,
 // 3 player 2 out, 2 the countdown to continue is on
 constexpr uint8_t kStateAttract = 0x80, kStatePlayer1Out = 0x10, kStateBothOut = 0x18, kStateCountdown = 0x04;
+constexpr uint8_t kStatePlayer2Out = 0x08;
 // A ship lost, ships left: whether the other player is out (then the restart), and the way taken when not (a new ship,
 // its bombs and ships drawn); player 2's falls into the routine's end
 constexpr uint32_t kPlayer1Alone = 0x023212, kPlayer1Back = 0x023238;
@@ -80,5 +81,29 @@ constexpr uint32_t kBlockQueue = 0x1004DE, kBlockQueueCount = 4, kBlockQueueSize
 constexpr uint16_t kBlockDraw = 1, kBlockFill = 2;
 constexpr uint32_t kLineQueue = 0x1004B6, kLineQueueCount = 10, kCreditLine = 0x0265BA;
 constexpr uint32_t kScore1Wanted = 0x100454, kScore2Wanted = 0x100456, kCreditDigitWanted = 0x100452;
+
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt; found 2026-12-22 in the ship's routine, 00160C) ---
+// Player 1's ship's record (kShipsRec): its place, the words at +8 along and +0xA across, in 128ths of a pixel of the
+// picture (as kHitTest takes them); its speed (a byte at +0x1A: a step is the speed times the way's part, kStraight or
+// kDiagonal, over 8, 01F15E); and where the view is to follow it (a word at +0x20: three quarters of its last step
+// across, 001854)
+constexpr uint32_t kShipAlong = 0x08, kShipAcross = 0x0A, kShipSpeed = 0x1A, kShipViewStep = 0x20;
+constexpr int kStraight = 128, kDiagonal = 91;
+// Byte 0 of the record: bit 7 the ship there, bit 1 lost (001B14)
+constexpr uint8_t kShipThere = 0x80, kShipLost = 0x02;
+// The stick's edges (001818): a step that would end below the least or at the most is not taken, that way's bit cleared
+constexpr int kAlongEdges[2] = {0x800, 0x9000}, kAcrossEdges[2] = {0x780, 0x7100};
+// The view across (a word, 0 to below kViewMost): each frame, before the ship's step, it moves by half the ship's
+// kShipViewStep (as the frame before left it), and the ship and its shots with it the other way, if it stays below
+// kViewMost (001BE0); player 1 alone in (both in, it follows the one that moved more)
+constexpr uint32_t kView = 0x1003E8;
+constexpr int kViewMost = 0x2800;
+// Player 1's ship's task (its routine's): the word at +8 counts down from 0x80 as a new ship comes in, flown in until
+// it is down to kShipFlownIn (001704); the stick then steers it. The record's byte 3, bit 6: the first ship of a game,
+// flown in with the scroll until kStickFrom, the stick not read before (0016CE, 0017EC)
+constexpr uint32_t kShipComing = 0x10004A;
+constexpr int kShipFlownIn = 0x60;
+constexpr uint8_t kShipWithScroll = 0x40;
+constexpr uint32_t kStickFrom = 0x1C000;
 
 } // namespace spelunk::truxton2

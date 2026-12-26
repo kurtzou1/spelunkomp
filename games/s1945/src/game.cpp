@@ -198,6 +198,11 @@ const Game &ThisGame() {
         };
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (CHARGE held as long as it takes, and no longer than a moment with no support to charge)
+        g.touchCharged = [](const Board &board) {
+            const int state = Word(board, s1945::kChargeState);
+            return state == 0 || (state & s1945::kCharged) != 0;
+        };
         return g;
     }();
     return game;

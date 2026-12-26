@@ -86,6 +86,7 @@ namespace detail {
         for (const char *button : {"Shot", "Bomb", "Full auto", "Rapid", "Hyper", "Special", "Formation", "Charge", "Option", "Phantom",
                                    "Dragon", "Beam", "Laser", "Sword", "Capture", "Choose magic", "Special attack", "Kakusei",
                                    "Guard barrier", "Lard attack", "Shot left", "Shot right", "Rapid shot", "Weapon", "Button B", "Button C",
+                                   "Rose Cracker",
                                    "Button 3"}) {
             Compose("Autofire: {}", {button});
             Compose("While {1} is held, it is pressed and let go again and again, this many times a second (on the board's frames: "

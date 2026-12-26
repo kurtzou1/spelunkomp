@@ -106,4 +106,34 @@ constexpr uint32_t kShipFlying = 0x224657;
 constexpr uint32_t kScrollX = 0x029870;
 constexpr uint32_t kScrollY = 0x029872;
 
+// --- Touch movement 1:1 (Game::moveShip; found 2026-12-22 by RAM dumps of headless runs and the code that reads them) ---
+// The ship's place: 16.16 longs at +0xC across (x) and +0x10 along (y); its steps at +0x14 across and +0x18 along (each
+// ship its own: 3.25 and 2.375 px a frame for the first, not less on a diagonal). After its step the game keeps its whole
+// pixels within 8..296 across the field and 17..304 along the picture (the fraction is kept)
+constexpr uint32_t kShipAcross = 0xC, kShipAlong = 0x10, kShipStepAcross = 0x14;
+constexpr int kFieldEdges[2] = {8, 296}, kAlongEdges[2] = {17, 304};
+// The camera is the first object: its place at +0xC across and +0x10 along (16.16; the scroll words above are its whole
+// pixels, copied as it is drawn). Along, it moves with the stage, and the ships with it. Across, while it follows the
+// players (0x20D984, which its routine of the moment, at +0xD8, calls first), it moves only as player 1's stick is held
+// left or right (+0x3C of the player's record: 4 and 8; the same frame as the ship), by +0x14 a frame: the ship's step
+// times the camera's way (kCameraEdges, whole pixels) over that and kPictureAcross. So the ship and the camera come to
+// their edges together, the ship kPictureAcross px apart in the picture from 8
+constexpr uint32_t kCamera = 0x1000, kCameraAcross = 0xC, kCameraAlong = 0x12, kCameraStep = 0x14, kCameraRoutine = 0xD8,
+                   kCameraDrawn = 0x4A;
+constexpr uint32_t kFollowing = 0x20D984;
+constexpr uint32_t kCameraEdges[2] = {0x029B60, 0x029B64};
+constexpr int kPictureAcross = 0xE0;
+// How far the camera went across this frame, in whole pixels: in AX here, about to be kept at its +0x90 (EBP the camera).
+// Some of the backgrounds' own views (0x25D5A6, 0x25D5D8, 0x25D60A) and what is fixed to the picture are moved by it,
+// not by the camera's place: a camera moved without it leaves them behind, and beyond the map's side in the end
+constexpr uint32_t kCameraWent = 0x20DAB8;
+constexpr uint32_t kStickOffset = 0x3C;
+constexpr uint32_t kStickLeft = 4, kStickRight = 8;
+// The ship's control (its object's other routine, at +0xD8): 0x21021C while the player steers it (the stick read,
+// 0x210090, then its step, 0x210420; as it flies, and through its safe time once it has come in), others as it is lost
+// and as a new one comes in from below the picture
+constexpr uint32_t kShipControl = 0xD8, kShipSteered = 0x21021C;
+// The attract show's demonstration (a byte: its number, 0 in a game; 0x210090 reads the demonstration's stick while it
+// is not 0)
+constexpr uint32_t kDemonstration = 0x029B82;
 } // namespace spelunk::rdft

@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -154,9 +155,50 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front,
+    // for each priority: the chip's three layers, then its sprites; the text layer over all (the boards with two
+    // chips: each chip's apart, "chip1-" and "chip2-")
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<true>(*board, scene.picture.data());
+        // (the tap keeps palette entries: made colours by the palette they were drawn with)
+        std::vector<uint16_t> pens(scene.picture.size());
+        for (size_t n = 0; n < pens.size(); n++) {
+            pens[n] = static_cast<uint16_t>(n & 0xFFF);
+        }
+        std::vector<uint32_t> colours(pens.size());
+        Gp9001::Colours(pens.data(), tap.palette.data(), colours.data(), board->video.bulletTint);
+        const int chips = board->SplitChips();
+        SplitScene(
+            scene, tap,
+            [chips](int n) {
+                if (n == Gp9001::kSplitText) {
+                    return SplitLayer{"text", "scroll", 8, ""};
+                }
+                std::string chip;
+                int number = n;
+                if (chips == 2) { // (Dogyuun's: the first chip's numbers from 64)
+                    chip = n >= 64 ? "chip1-" : "chip2-";
+                    number = n % 64;
+                } else if (chips == 3) { // (Batsugun's: the first chip's odd)
+                    chip = n & 1 ? "chip1-" : "chip2-";
+                    number = n / 2;
+                }
+                const int priority = number / 4, which = number % 4;
+                const std::string at = "-p" + std::to_string(priority), extra = "\"priority\": " + std::to_string(priority);
+                if (which == 3) {
+                    return SplitLayer{chip + "sprites" + at, "objects", 16, extra};
+                }
+                return SplitLayer{chip + "layer" + std::to_string(which + 1) + at, "scroll", 16, extra};
+            },
+            [&](uint32_t pen) { return colours[pen & 0xFFF]; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -324,6 +366,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;

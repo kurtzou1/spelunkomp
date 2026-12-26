@@ -6,6 +6,8 @@
 #include "../../../runtime/shmup.h"
 #include "ddp2.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -153,6 +155,98 @@ namespace {
 
     size_t g_endlessBombs = ~size_t(0);
     Board *g_board = nullptr;
+
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt). The view follows player 1's ship across: a pixel a frame toward
+    // a goal the ship's place sets as it steps (15225C), and each pixel it moves moves the ship back by one in the
+    // picture, the frame after (kViewShift, before the ship's own step). So the ship's place, as 1:1 takes it, is the
+    // one that move leaves it at; and while the finger holds the ship, the view still moving, the ship is kept where the
+    // finger has it on the screen (beforeFrame, HoldShip), as a ship the stick steers is when the stick is held. The
+    // place is the middle of its box (HitBoxes), half a pixel on from the record's
+    void PutWord(Board &board, uint32_t address, int value) {
+        const size_t mask = board.ram.size() - 1;
+        board.ram[address & mask] = static_cast<uint8_t>(value >> 8);
+        board.ram[(address + 1) & mask] = static_cast<uint8_t>(value);
+    }
+    // Player 1's ship steered by the stick: in a game (not the attract show's demonstration), player 1 alone in, the
+    // ship flown (not flown down by itself), the view not panning by itself
+    bool Steered(const Board &board) {
+        using namespace ddp2;
+        return board.ram[kInGame & (board.ram.size() - 1)] == 1 && Word(board, kMode) != kModeDemo && Word(board, kPlayersIn) == 1 &&
+               Word(board, kShip1 + kShipState) == 4 && Word(board, kShip1 + kShipFlownDown) != 2 && Word(board, kViewPan) == 0;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace ddp2;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = static_cast<float>(Signed(board, kShip1 + kShipX)) + 0.5f;
+        y = static_cast<float>(Signed(board, kShip1 + kShipY) + Signed(board, kViewShift)) + 0.5f;
+        return true;
+    }
+    // 1:1 asks each frame where the ship is to be after it (put false), then, unless it is there, puts it a step short
+    // of there, the stick pushed toward it (put true): the way pushed is the way from the one to the other. The ship is
+    // put where its own step, as the stick pushed takes it (its fraction kept by the game), and the view's move leave it
+    // at the place asked for first. The place asked for is kept, and the frame it was asked in, for HoldShip
+    int g_to[2];
+    bool g_asked = false;
+    uint64_t g_askedIn = 0;
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace ddp2;
+        if (!Steered(board)) {
+            g_asked = false;
+            return false;
+        }
+        const int alongTo = std::clamp(static_cast<int>(std::lround(x - 0.5f)), kAlongEdges[0], kAlongEdges[1]);
+        const int acrossTo = std::clamp(static_cast<int>(std::lround(y - 0.5f)), kAcrossEdges[0], kAcrossEdges[1]);
+        if (!put) {
+            x = static_cast<float>(alongTo) + 0.5f;
+            y = static_cast<float>(acrossTo) + 0.5f;
+            g_to[0] = alongTo;
+            g_to[1] = acrossTo;
+            g_asked = true;
+            g_askedIn = board.frame;
+            return true;
+        }
+        const int to[2] = {g_asked ? g_to[0] : alongTo, g_asked ? g_to[1] : acrossTo};
+        g_asked = false;
+        const auto way = [](float d) { return d > 1 / 16.0f ? 1 : d < -1 / 16.0f ? -1 : 0; };
+        const int alongWay = way(static_cast<float>(to[0]) + 0.5f - x), acrossWay = way(static_cast<float>(to[1]) + 0.5f - y);
+        // (the ship's own steps: the edges are not reached from the places put, the place asked for being within them)
+        const auto step = [&board](int way, int fraction, int speed) {
+            return way ? (Signed(board, kShip1 + fraction) + way * Word(board, kShip1 + speed)) / 256 : 0;
+        };
+        const int alongStep = step(alongWay, kShipFractionAlong, acrossWay ? kShipSpeedAlongAside : kShipSpeedAlong);
+        const int acrossStep = step(acrossWay, kShipFractionAcross, alongWay ? kShipSpeedAcrossAside : kShipSpeedAcross);
+        PutWord(board, kShip1 + kShipX, to[0] - alongStep);
+        PutWord(board, kShip1 + kShipY, to[1] - acrossStep - Signed(board, kViewShift));
+        return true;
+    }
+    // Before a frame, while 1:1 holds the ship (it asked where the ship is to be in one of the last two frames): the
+    // ship put back by the view's move to come, so that it stays where 1:1 left it on the screen; and the stick let go
+    // is let go at once (the game would take a direction let go for one more frame, and step the ship past where 1:1
+    // left it). If 1:1 puts the ship this frame, it is put anew
+    constexpr int kHeldWithin = 8;
+    void HoldShip(Board &board) {
+        using namespace ddp2;
+        if (g_askedIn == 0 || board.frame < g_askedIn || board.frame > g_askedIn + 2 || !Steered(board)) {
+            return;
+        }
+        // (and only a ship about there, a step off at most: not another as that frame comes again after rewind, a save
+        // state or Reset)
+        if (std::abs(Signed(board, kShip1 + kShipX) - g_to[0]) > kHeldWithin || std::abs(Signed(board, kShip1 + kShipY) - g_to[1]) > kHeldWithin) {
+            return;
+        }
+        const size_t mask = board.ram.size() - 1;
+        for (int n = kStickControls[0]; n <= kStickControls[1]; n++) {
+            const uint32_t control = kControls + static_cast<uint32_t>(n * kControlSize);
+            if (board.ram[control & mask] == 1) {
+                board.ram[control & mask] = 0;
+                PutWord(board, control + 2, 0);
+            }
+        }
+        PutWord(board, kShip1 + kShipX, g_to[0]);
+        PutWord(board, kShip1 + kShipY, g_to[1] - Signed(board, kViewShift));
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -189,6 +283,9 @@ const Game &ThisGame() {
                 g_endlessBombs = n;
             }
         }
+        g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_to); ar.Pod(g_askedIn); };
+        g.shipAt = ShipAt;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
@@ -208,6 +305,7 @@ const Game &ThisGame() {
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             KeepCoin(board, values[0] != 0);
             rest(board, values);
+            HoldShip(board);
             // (a ship of the Energy kind has its gauge where the bombs are counted: kept full instead)
             if (board.frame >= 1200 && g_endlessBombs < values.size() && values[g_endlessBombs] &&
                 board.ram[ddp2::kWeaponKind & (board.ram.size() - 1)] == 2) {
