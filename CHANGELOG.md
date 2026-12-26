@@ -5,6 +5,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
+
 ## 0.15.0-beta.1
 
 Four more games: Raiden, Raiden II and Raiden DX, on two more boards (Seibu's), with training features, and Guwange:
