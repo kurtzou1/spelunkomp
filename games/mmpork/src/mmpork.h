@@ -25,6 +25,11 @@ constexpr uint32_t kBombs = 0x0C510D3Cu;
 // then stayed at 104 with the bar full)
 constexpr uint32_t kLard = 0x0C510D36u;
 constexpr uint32_t kLardFull = 104;
+// Whether the Lard form is on (a byte, record +0x20A: 1 in it, its bar blue, 0 out of it, red; found 2026-12-24 by RAM
+// dumps of a run, 9 out of it and 18 in it). The second button takes it, and held there fires the laser, which empties a
+// full meter in some 520 frames; with none, or before the first power-up (the byte after, 1 from it on), a weak shot that
+// takes nothing from it. The first button ends it, and only then does the meter fill again
+constexpr uint32_t kLardForm = 0x0C510D32u;
 
 // --- What the gadgets read (port/gadgets.h). From the MAME layout for this game by wnka
 // (github.com/wnka/muchi-muchi-pork-mame-overlay, made from Olifante's for Pink Sweets, its places found with MAME's

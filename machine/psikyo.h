@@ -20,6 +20,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 #include "m68k.h"
 #include "psikyo_sound.h"
 
@@ -92,6 +93,8 @@ public:
         std::memcpy(out, m_picture.data(), m_picture.size() * 4);
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // One frame less (Input latency): the sprites copied as the frame ends, just before the picture, not as it begins:
     // the ones the game has just written shown a frame sooner, nothing the game sees changed
     bool oneFrameLess = false;
@@ -154,8 +157,11 @@ private:
         m_irq = false;
         UpdateIrq(cpu.cycles);
     }
-    void DrawLayer(int layer, uint16_t control);
-    void DrawSprites();
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void DrawLayer(int layer, uint16_t control);
+    template <bool kSplit> void DrawSprites();
+    template <bool kSplit> void Compose();
 };
 
 } // namespace spelunk

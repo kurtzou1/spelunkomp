@@ -15,6 +15,8 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace spelunk {
 
@@ -58,6 +60,29 @@ namespace check {
 uint64_t BlocksChecked();
 // (blocks the check ran but could not compare: they read a chip they had written to)
 uint64_t BlocksUnsure();
+
+// (--cpu check with --json: the state a block left behind, and the blocks that differed from the interpreter)
+struct CheckRegs {
+    uint32_t d[8]{}, a[8]{}, otherSP = 0, pc = 0;
+    bool c = false, v = false, z = false, n = false, x = false, supervisor = false, trace = false, stopped = false;
+    uint8_t mask = 0;
+    uint64_t cycles = 0;
+};
+struct CheckWrite {
+    uint32_t address = 0, value = 0;
+    uint8_t size = 0; // (0 byte, 1 word, 2 long word)
+};
+struct CheckMismatch {
+    uint64_t index = 0;
+    uint32_t pc = 0;
+    CheckRegs before, expected, got;
+    std::vector<CheckWrite> expectedWrites, gotWrites;
+    std::string firstDifference;
+};
+// (keep checking after a mismatch rather than stopping at the first, so that every one is collected)
+void SetCheckContinue(bool on);
+uint64_t BlocksMismatched();
+const std::vector<CheckMismatch> &CheckMismatches();
 
 namespace native {
 

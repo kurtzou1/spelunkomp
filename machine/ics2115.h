@@ -25,7 +25,9 @@ public:
     // The sample ROM as the chip sees it (24 bits of address), set before Reset
     const uint8_t *rom = nullptr;
     uint32_t romSize = 0;
-    void Reset();
+    // (at: the chip's clock when the board resets it while it runs, its time going on from there without making the
+    // samples of the time already past)
+    void Reset(uint64_t at = 0);
 
     // The chip's four addresses (the board has already brought it up to the time: RunTo)
     uint8_t Read(unsigned offset);

@@ -26,7 +26,7 @@ namespace {
     };
 } // namespace
 
-void Ics2115::Reset() {
+void Ics2115::Reset(uint64_t at) {
     // The tables: the volume (as measured on the chip: exponent i[11:8], mantissa i[7:0]), u-law (MIL-STD-188-113) and
     // the pan law
     for (int i = 0; i < 4096; i++) {
@@ -61,7 +61,7 @@ void Ics2115::Reset() {
         v.pan = 0x7F;
         v.volCtrl = 1;
     }
-    m_now = m_nextSample = 0;
+    m_now = m_nextSample = at;
     out.clear();
 }
 

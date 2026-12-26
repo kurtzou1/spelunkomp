@@ -17,6 +17,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 #include "m68k.h"
 #include "taitof2_sound.h"
 
@@ -90,6 +91,8 @@ public:
         std::memcpy(out, m_picture.data(), m_picture.size() * 4);
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     // One frame less (Input latency): the sprites the chip has read in this frame shown in this frame's picture, not the
     // next one's; nothing the game sees changed
     bool oneFrameLess = false;
@@ -164,6 +167,10 @@ private:
     void DrawLinesTo(int line);
     void DrawLayers(int y, uint16_t *out) const;
     void MixLine(int y);
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void Layers(int y, uint16_t *out) const;
+    template <bool kSplit> void Mix(int y);
     void UpdateIrq(uint64_t at) {
         cpu.SetInterruptLevel(m_placedIrq ? 6 : m_blankIrq ? 5 : 0, at);
     }

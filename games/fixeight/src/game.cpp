@@ -3,6 +3,7 @@
 // FixEight: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/toaplan_touch.h"
 #include "fixeight.h"
 
 #include <algorithm>
@@ -162,6 +163,13 @@ const Game &ThisGame() {
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
         g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
         g.stageNames = f.stages;
+        // (the player from its record: the touch controls look for it as the game reads its inputs, before this frame's
+        // hit test, whose boxes hitBoxes gives, has run)
+        g.shipAt = [](const Board &board, float &x, float &y) {
+            static const toaplan_touch::Ship ship{kPlayersRec, 0x3FFF, 0x06, 0x08, {}, {},
+                                                  [](const Board &b) { return playing(b) && (Word(b, kPlayersRec) & 0x8000); }, nullptr};
+            return toaplan_touch::ShipAt(board, ship, x, y);
+        };
         return g;
     }();
     return game;

@@ -41,6 +41,8 @@ namespace {
              "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
              "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
              "CRT Newpixie: a light CRT look with chromatic aberration, ghosting, a little curvature and scanlines. "
+             "CRT DOS (by Retro Crisis, for a 4K screen): a sharp computer monitor, "
+             "clean, dirty (softer, the colours bleeding) or with scanlines. "
              "Scanlines: the lines alone, light, strong, as an OSSC draws them, or dark (a black line "
              "between each two, best with Whole pixels). xBRZ and ScaleFX: the pixels' edges made smooth "
              "lines and curves. Your own: a .slangp preset of yours, chosen under Your own preset, from the "
@@ -48,7 +50,8 @@ namespace {
              "own. The launcher chooses which of these the menu goes through. The picture's "
              "shape and size stay as set; the shader draws its pixels in place of Scaling.",
              recomp::kFeatureMenuChoices,
-             {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "CRT Newpixie", "Scanlines: light",
+             {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "CRT Newpixie",
+              "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
               "Scanlines: strong", "Scanlines: OSSC", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
              {kShaderIds, kShaderIds + kShaderCount},
              {kShaderNumbered, kShaderNumbered + sizeof kShaderNumbered / sizeof kShaderNumbered[0]}},
@@ -165,6 +168,11 @@ namespace {
              "readout and online play's names and notes; and the gadgets' panels beside it. Soft is the default, Faint shows "
              "more of the picture, High contrast the most solid. The game's own graphics and the menu are as they are.",
              0, {"Soft", "Faint", "High contrast"}},
+            // (port/hud.h: OverlaySizeOf)
+            {"overlay_text", "Display", "Overlay text",
+             "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
+             "readouts. A line that doesn't fit is drawn smaller.",
+             0, {"Medium", "Large", "Extra large", "Small"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",
@@ -491,13 +499,15 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
         }
 #ifdef __ANDROID__
         // (Auto shot's, port/touch.h: for a game whose first button is its shot (or its shot one way: Deathsmiles' Shot
-        // left), with a bomb: the button named Bomb, wherever it is, or the one game.cfg's touch_auto_shot_bomb names, as
-        // ESP Ra.De.'s Guard barrier; or the big button pressing the first two together, touch_auto_shot_both, Sol
-        // Divide's Magic)
+        // left; or that says what is fired: touch_auto_shot_fires), with a bomb: the button named Bomb, wherever it is,
+        // or the one game.cfg's touch_auto_shot_bomb names, as ESP Ra.De.'s Guard barrier; or the big button pressing
+        // the first two together, touch_auto_shot_both, Sol Divide's Magic)
         const std::string buttons = "|" + GameConfigValue("buttons") + "|";
         const bool bomb = buttons.find("|Bomb|") != std::string::npos || !GameConfigValue("touch_auto_shot_bomb").empty() ||
                           !GameConfigValue("touch_auto_shot_both").empty();
-        if (ThisGame().hitBoxes && (buttons.rfind("|Shot|", 0) == 0 || buttons.rfind("|Shot left|", 0) == 0) && bomb) {
+        const bool shot = buttons.rfind("|Shot|", 0) == 0 || buttons.rfind("|Shot left|", 0) == 0 ||
+                          !GameConfigValue("touch_auto_shot_fires").empty();
+        if (ThisGame().hitBoxes && shot && bomb) {
             list.push_back({"touch_profile", "Controls", "Touch profile",
                             "Arcade uses Touch movement and the game's buttons. Auto shot follows your finger and fires "
                             "while your ship is in play. Tap FOCUS for held Shot, then RAPID to switch back. FOCUS and "
@@ -514,8 +524,8 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             list.push_back({"touch_direct", "Controls", "Touch movement 1:1",
                             "The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: "
                             "it is put there each frame, not steered at the game's own speed. Easier than the board, so off "
-                            "unless chosen. Not while a replay is recorded or online, where the finger is followed as ever; "
-                            "a practice point's replay of the last attempt does not follow it.",
+                            "unless chosen. Not online, where the finger is followed as ever. A replay, and a practice point's "
+                            "of the last attempt, play it as it was.",
                             0, {}});
         }
 #endif
@@ -551,6 +561,19 @@ size_t FeatureIndex(const std::string &name) {
         }
     }
     return AllFeatures().size();
+}
+
+bool FeatureTakes(size_t at, int value) {
+    const recomp::FeatureInfo &feature = AllFeatures()[at];
+    const int count = static_cast<int>(feature.choices.size());
+    if (count == 0 || (value >= 0 && value < count)) {
+        return true;
+    }
+    fprintf(stderr, "%s has no value %d. It takes:\n", feature.name.c_str(), value);
+    for (int i = 0; i < count; i++) {
+        fprintf(stderr, "  %d  %s\n", i, feature.choices[static_cast<size_t>(i)].c_str());
+    }
+    return false;
 }
 
 } // namespace spelunk

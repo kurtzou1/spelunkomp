@@ -14,12 +14,11 @@ constexpr int kFreePlayDips = 1;
 constexpr uint16_t kFreePlayBit = 0x08;
 
 // The stage (three, each of three areas played in the order the player picks them on its map): 16-bit words
-// (a byte: 5 through a game and 17 through parts of it, 0 in the attract show; found 2026-12-22 by RAM dumps)
-constexpr uint32_t kMode = 0x666, kModeGame = 5, kModeGameToo = 17;
-constexpr uint32_t kScore1 = 0xE20C;            // (player 1's score, a long, the low byte first; found the same way)
+constexpr uint32_t kScore1 = 0xE20C;            // (player 1's score, a long, the low byte first; found 2026-12-22 by RAM dumps)
 constexpr uint32_t kStage = 0xE441;      // (from 0; 3 after the last, before the next loop's)
 constexpr uint32_t kArea = 0xE443;       // (the area's place in its stage, from 0)
-constexpr uint32_t kStageShown = 0xE447; // (kStage + 1, for the map)
+constexpr uint32_t kStageShown = 0xE447; // (kStage + 1, for the map; one behind from kStage moving on until the news, the
+                                         // bombs' bonus and the medals are over: found 2026-12-24 by RAM dumps of them)
 constexpr uint32_t kAreaShown = 0xE449;  // (kArea + 1)
 // The routine that shows a stage's map, its areas to pick from (called as each stage begins, E07FAC: kStage and
 // kArea as they will be played; its picking time longer for a new game's)
@@ -42,6 +41,8 @@ constexpr uint32_t kBombsOffset = 0x5F;    // (a 16-bit word: 3 with each ship)
 constexpr uint32_t kLoopOffset = 0x85;     // (a byte: the player's loop, 1 from a new game, 2 after the third stage;
                                            // 0 in the attract show, whose ships fly too)
 constexpr uint8_t kFlying = 2;
+constexpr uint32_t kInGameOffset = 0x69;   // (a byte: 7 or 23 in the game, a stage's results too, 3 at the continue's offer,
+                                           // 0 at the title and in the attract show; found 2026-12-24 by RAM dumps)
 
 // --- The collisions with the ships ---
 // Two routines test a thing against both ships (its box's centre and size, as arguments: 8[ap] x, a[ap] y, c[ap] its

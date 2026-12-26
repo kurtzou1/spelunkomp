@@ -179,6 +179,8 @@ const Game &ThisGame() {
         };
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (CHARGE held as long as it takes)
+        g.touchCharged = [](const Board &board) { return (Word(board, gunbird::kChargeState) & gunbird::kCharged) != 0; };
         return g;
     }();
     return game;

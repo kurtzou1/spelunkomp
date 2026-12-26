@@ -71,7 +71,7 @@ namespace {
         }
         if (const uint32_t box = Long(board, kShipBox)) {
             Box(board, box, HitBox::Ship, out);
-        } else {
+        } else if (Long(board, kShipX) != 0) { // (0 while the mode, the shot and the ship are chosen: no ship of the player's)
             // (out of harm the game makes no box: drawn where it would be, its size as the game's)
             const float x = Fixed(board, kShipAt), y = Fixed(board, kShipAt + 4), r = 2.625f;
             out.push_back({y - r, x - r, y + r, x + r, HitBox::Ship});
@@ -133,6 +133,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) {
             return board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] == 1 ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
         };
+        g.stagePaying = [](const Board &board) { return (Long(board, matsuri15::kResults) >> 16) == 1; };
         g.score = [](const Board &board) -> long long {
             if (board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] != 1) {
                 return -1;

@@ -72,9 +72,10 @@ public:
     // every feature's value (AllFeatures' order), for which gadgets are on; `opacity`: the Overlay opacity's; `helped`:
     // the game is not the player's alone just now (rewound, slowed, a replay's, a match's: port/main.cpp), so it does not
     // count towards the bests. `turn` is the menu orientation in clockwise degrees. True if the picture differs
-    // from the last (to be handed on again); none to show: pixels empty
+    // from the last (to be handed on again); none to show: pixels empty. `scored`: the score and stage after the game's
+    // own frame, where `board` is run-ahead's (null: read from `board`)
     bool Frame(const spelunk::Game &game, const spelunk::Board &board, uint32_t inputs, int speed, const SDL_FRect &picture, int ow,
-               int oh, const std::vector<int> &features, const OverlayOpacity &opacity, int turn, bool helped = false) {
+               int oh, const std::vector<int> &features, const OverlayOpacity &opacity, int turn, bool helped = false, const StageScores::Reading *scored = nullptr) {
         m_words.clear();
         // (each gadget's feature: the game's own in their order, then the toolkit's by name)
         if (m_featureAt.empty()) {
@@ -114,7 +115,7 @@ public:
 
         // (what each gadget shows now: kept, for the graphs and the score by stage, whether or not there is room)
         m_items.clear();
-        TakeScores(game, board, helped);
+        TakeScores(game, scored ? *scored : ReadScores(game, board), helped);
         m_history.resize(game.gadgets.size());
         for (size_t i = 0; i < game.gadgets.size(); i++) {
             const spelunk::Gadget &g = game.gadgets[i];
@@ -317,6 +318,19 @@ public:
         FadePixels(pixels, opacity, true);
         return true;
     }
+    // The score and the stage as the board is now, for Frame's `scored`
+    static StageScores::Reading ReadScores(const spelunk::Game &game, const spelunk::Board &board, bool corrected = false) {
+        StageScores::Reading r;
+        r.frame = board.frame;
+        r.corrected = corrected;
+        if (game.score && game.stage) {
+            r.score = game.score(board);
+            r.stage = game.stage(board);
+            r.held = game.stagePaying && game.stagePaying(board);
+            r.mode = game.mode ? std::max(game.mode(board), 0) : 0;
+        }
+        return r;
+    }
     // The score by stage, kept with a moment of the game's that can be gone back to (the practice point, a save state
     // made in this run) and put back with it; ScoresLost: the board put to a moment of another run's
     // (`helped`: gone back to by the player, so the game does not count towards the bests from here)
@@ -431,35 +445,33 @@ private:
         }
         return out;
     }
-    void TakeScores(const spelunk::Game &game, const spelunk::Board &board, bool helped) {
+    void TakeScores(const spelunk::Game &game, const StageScores::Reading &now, bool helped) {
         if (!game.score || !game.stage) {
             return;
         }
-        const long long score = game.score(board);
-        const int stage = game.stage(board);
-        const bool held = game.stagePaying && game.stagePaying(board);
+        const auto &[frame, score, stage, held, mode, corrected] = now;
         // (a game over, a new one beginning, or help beginning: what was made until then counts, port/stage_bests.h)
         m_away = score < 0 ? m_away + 1 : 0;
-        if (m_away == kAwayFrames || helped || (score >= 0 && score < m_scores.Score() && board.frame > m_lastFrame)) {
+        if (m_away == kAwayFrames || helped || (score >= 0 && m_scores.Begins(score, corrected) && frame > m_lastFrame)) {
             Over();
         }
-        m_lastFrame = board.frame;
-        m_scores.Take(board.frame, score, stage, held);
+        m_lastFrame = frame;
+        m_scores.Take(frame, score, stage, held, corrected);
         if (helped) {
             m_scores.Spoil();
         }
         if (score >= 0) {
-            m_mode = game.mode ? std::max(game.mode(board), 0) : 0;
+            m_mode = mode;
         }
         if (const auto lines = m_scores.Lines(); !lines.empty() && lines.front().frame != m_runFrame) {
             m_runFrame = lines.front().frame;
             m_against = m_bests;
         }
-        m_bestsChanged |= m_bests.Follow(m_scores, board.frame, m_mode);
+        m_bestsChanged |= m_bests.Follow(m_scores, frame, m_mode);
         // (SPELUNK_SCORE_LOG: each change, to see what a stage's end does: docs/TRAINING.md)
         static const bool log = getenv("SPELUNK_SCORE_LOG") != nullptr;
         if (log && (score != m_loggedScore || stage != m_loggedStage || held != m_loggedHeld)) {
-            fprintf(stderr, "score: frame %llu score %lld stage %d%s\n", static_cast<unsigned long long>(board.frame), score, stage, held ? " paying" : "");
+            fprintf(stderr, "score: frame %llu score %lld stage %d%s\n", static_cast<unsigned long long>(frame), score, stage, held ? " paying" : "");
             m_loggedScore = score;
             m_loggedStage = stage;
             m_loggedHeld = held;

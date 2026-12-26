@@ -14,6 +14,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -149,9 +150,33 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front,
+    // for each priority from 0: its sprites, each layer that has lines of it, and a line colour made solid there
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<true>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                const int priority = n / 6, which = n % 6;
+                const std::string at = "-p" + std::to_string(priority), extra = "\"priority\": " + std::to_string(priority);
+                if (which == 0) {
+                    return SplitLayer{"sprites" + at, "objects", 16, extra};
+                }
+                if (which == 5) {
+                    return SplitLayer{"fill" + at, "scroll", 0, extra};
+                }
+                return SplitLayer{"layer" + std::to_string(which) + at, "scroll", 16,
+                                  "\"chipLayer\": " + std::to_string(which - 1) + ", " + extra};
+            },
+            SwapRedBlue);
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -319,6 +344,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false;
     std::vector<uint8_t> m_point, m_now;

@@ -792,10 +792,9 @@ void Pgm::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) {
         case 0x0008:
             RunSound(cpu.cycles);
             if (value == 0x5050) {
-                // the Z80 let go, and reset with the ICS2115
-                const uint64_t now = sound.Now();
-                sound.Reset();
-                sound.RunTo(now);
+                // the Z80 let go, and reset with the ICS2115 (its clock brought up to now, not run there: the reset
+                // would otherwise make a sample of every sample time since power on, all silence, in `out`)
+                sound.Reset(sound.Now());
                 z80.Reset();
                 m_z80Running = true;
             } else {

@@ -302,6 +302,9 @@ int main(int argc, char **argv) {
                 name.resize(equals);
             }
             if (const size_t at = FeatureIndex(name); at < features.size()) {
+                if (!FeatureTakes(at, value)) {
+                    return 2;
+                }
                 features[at] = value;
             } else {
                 fprintf(stderr, "no feature %s\n", name.c_str());

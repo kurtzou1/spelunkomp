@@ -39,11 +39,11 @@ const Game &ThisGame() {
         static constexpr auto playing = [](const Board &board) { return (board.ram[sstriker::kPlayer1State & 0xFFFF] & 0x84) == 0x04; };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(raizing::Long(board, sstriker::kScore1)) : -1; };
         g.stage = [](const Board &board) {
-            const int stage = board.ram[sstriker::kStagesPlayed & 0xFFFF];
-            return playing(board) && stage < sstriker::kStages ? stage : -1;
+            const int stage = static_cast<int>(raizing::Word(board, sstriker::kStage));
+            return playing(board) && stage < sstriker::kStages ? (raizing::Word(board, sstriker::kLoop) ? sstriker::kStages : 0) + stage : -1;
         };
-        for (int i = 0; i < sstriker::kStages; i++) {
-            g.stageNames.push_back(i < 6 ? "Stage " + std::to_string(i + 1) : "Loop 2, stage " + std::to_string(i - 5));
+        for (int i = 0; i < 2 * sstriker::kStages; i++) {
+            g.stageNames.push_back((i < sstriker::kStages ? "Stage " : "Loop 2, stage ") + std::to_string(i % sstriker::kStages + 1));
         }
         // (the shared hooks, then the game's own: which boxes each enemy's shot test used)
         static void (*const shared)(Board &) = g.start;

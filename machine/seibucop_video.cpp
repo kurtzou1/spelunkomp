@@ -29,15 +29,26 @@ namespace {
     }
 } // namespace
 
-void SeibuCop::DrawLine(int y) {
+template <bool kSplit>
+void SeibuCop::ComposeLine(int y) {
     static const std::array<bool, 0x800> through = Through();
     uint32_t *out = m_picture.data() + static_cast<size_t>(y) * kWidth;
-    const uint16_t off = Word(0x61C); // (a bit for each layer, and the sprites: 1 is off)
+    const uint16_t off = Crtc(0x1C); // (a bit for each layer, and the sprites: 1 is off)
     std::fill_n(out, kWidth, 0xFF000000u);
-    auto put = [&](int x, unsigned pen) {
+    if constexpr (kSplit) {
+        tap->BeginLine(kWidth, kHeight, y);
+    }
+    int as = 0; // (the scene's number for what is being put)
+    auto colourOf = [&](unsigned pen) {
         const unsigned c = m_colours[pen * 2] | m_colours[pen * 2 + 1] << 8; // (blue, green, red from the top, five bits each)
         auto wide = [](unsigned v) { return v << 3 | v >> 2; };
-        const uint32_t colour = wide(c & 31) | wide(c >> 5 & 31) << 8 | wide(c >> 10 & 31) << 16;
+        return static_cast<uint32_t>(wide(c & 31) | wide(c >> 5 & 31) << 8 | wide(c >> 10 & 31) << 16);
+    };
+    auto put = [&](int x, unsigned pen) {
+        const uint32_t colour = colourOf(pen);
+        if constexpr (kSplit) {
+            tap->Put(as, static_cast<size_t>(y) * kWidth + x, colour);
+        }
         if (through[pen]) { // (127 parts of the colour to 129 of what is there)
             const uint32_t rb = ((colour & 0xFF00FF) * 0x7F + (out[x] & 0xFF00FF) * 0x81) >> 8 & 0xFF00FF;
             const uint32_t g = ((colour & 0x00FF00) * 0x7F + (out[x] & 0x00FF00) * 0x81) >> 8 & 0x00FF00;
@@ -74,11 +85,19 @@ void SeibuCop::DrawLine(int y) {
                 const uint8_t pen = sprites[(tile * 16 + static_cast<unsigned>(into % 16)) * 16 + static_cast<unsigned>(from % 16)];
                 if (pen != kClear && line[left + px] == 0xFFFF) {
                     line[left + px] = colour | pen;
+                } else if (kSplit && pen != kClear && colour >> 14 < line[left + px] >> 14) {
+                    // (the scene's: what a sprite hides of another whose layer is under it, the first of each order)
+                    const size_t dot = static_cast<size_t>(y) * kWidth + left + px;
+                    std::vector<uint32_t> &under = tap->layers[(colour >> 14) * 2];
+                    if (under.empty() || !under[dot]) {
+                        tap->Put((colour >> 14) * 2, dot, colourOf((colour | pen) & 0x3FF));
+                    }
                 }
             }
         }
     }
     auto order = [&](unsigned which) {
+        as = static_cast<int>(which) * 2;
         for (int x = 0; x < kWidth; x++) {
             if (line[x] != 0xFFFF && line[x] >> 14 == which) {
                 put(x, line[x] & 0x3FF);
@@ -86,7 +105,7 @@ void SeibuCop::DrawLine(int y) {
         }
     };
     auto layer = [&](uint32_t map, unsigned bank, unsigned colours, uint32_t scroll) {
-        const unsigned ty = (static_cast<unsigned>(y) + Word(scroll + 2)) & 511, from = Word(scroll);
+        const unsigned ty = (static_cast<unsigned>(y) + Crtc(scroll + 2)) & 511, from = Crtc(scroll);
         for (int x = 0; x < kWidth;) {
             const unsigned tx = (static_cast<unsigned>(x) + from) & 511;
             const uint32_t at = map + ((ty >> 4) * 32 + (tx >> 4)) * 2;
@@ -100,18 +119,22 @@ void SeibuCop::DrawLine(int y) {
         }
     };
     order(0);
+    as = 1;
     if (!(off & 1)) {
-        layer(0x0000, m_bank.back, 0x400, 0x620);
+        layer(0x0000, m_bank.back, 0x400, 0x20);
     }
     order(1);
+    as = 3;
     if (!(off & 2)) {
-        layer(0x1000, m_bank.middle, 0x600, 0x624);
+        layer(0x1000, m_bank.middle, 0x600, 0x24);
     }
     order(2);
+    as = 5;
     if (!(off & 4)) {
-        layer(0x0800, m_bank.front, 0x500, 0x628);
+        layer(0x0800, m_bank.front, 0x500, 0x28);
     }
     order(3);
+    as = 7;
     if (!(off & 8)) {
         const uint32_t row = 0x1800 + static_cast<uint32_t>(y >> 3) * 128;
         for (int column = 0; column < kWidth / 8; column++) {
@@ -124,6 +147,10 @@ void SeibuCop::DrawLine(int y) {
             }
         }
     }
+}
+
+void SeibuCop::DrawLine(int y) {
+    tap ? ComposeLine<true>(y) : ComposeLine<false>(y);
 }
 
 void SeibuCop::DrawLinesTo(int line) {

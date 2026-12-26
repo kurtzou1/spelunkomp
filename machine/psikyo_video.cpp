@@ -26,6 +26,7 @@ namespace {
 
 // One layer's control word: bit 0 off, 1 drawn solid, 3 which pixel is not drawn, 6-7 the map's shape, 8 its lines
 // scrolled each by itself, 9 sixteen at a time, 10 (SH302C) the tile bank
+template <bool kSplit>
 void Psikyo::DrawLayer(int layer, uint16_t control) {
     if (control & 1) {
         return;
@@ -61,6 +62,9 @@ void Psikyo::DrawLayer(int layer, uint16_t control) {
                 if (pixel != clear) {
                     out[x] = Colour(Word(m_palette, (colour + pixel) * 2));
                     priority[x] |= static_cast<uint8_t>(1 << layer);
+                    if constexpr (kSplit) {
+                        tap->Put(layer * 2, static_cast<size_t>(y) * kWidth + x, out[x]);
+                    }
                 }
             }
         }
@@ -69,6 +73,7 @@ void Psikyo::DrawLayer(int layer, uint16_t control) {
 
 // The sprites, from the copy the board made at the last blank. Front to back: where one has been, those after it are not
 // seen, even where a layer hides it
+template <bool kSplit>
 void Psikyo::DrawSprites() {
     const uint32_t control = Word(m_latched, 0x1FFE);
     const uint32_t count = static_cast<uint32_t>(sprites.size() / 128);
@@ -125,6 +130,10 @@ void Psikyo::DrawSprites() {
                     if (!(priority & kSpriteHere) && (behind == 0 || (behind == 1 && priority < 2))) {
                         m_picture[to] = Colour(Word(m_palette, (colour + pixel) * 2));
                     }
+                    // (the scene's: behind the second layer or over both, also where that layer then hides it)
+                    if (kSplit && !(priority & kSpriteHere) && behind <= 1) {
+                        tap->Put(behind ? 1 : 3, to, Colour(Word(m_palette, (colour + pixel) * 2)));
+                    }
                     priority |= kSpriteHere;
                 }
             }
@@ -132,16 +141,30 @@ void Psikyo::DrawSprites() {
     }
 }
 
-void Psikyo::Redraw() {
+template <bool kSplit>
+void Psikyo::Compose() {
     const uint16_t control0 = static_cast<uint16_t>(Word(m_registers, 0x412)), control1 = static_cast<uint16_t>(Word(m_registers, 0x416));
     std::fill(m_picture.begin(), m_picture.end(), Colour(Word(m_palette, (control0 & 8 ? 0x800 : 0x80F) * 2)));
     std::fill(m_priority.begin(), m_priority.end(), 0);
-    DrawLayer(0, control0);
-    DrawLayer(1, control1);
-    DrawSprites();
+    if constexpr (kSplit) {
+        tap->Begin(kWidth, kHeight);
+        tap->backdrop = m_picture[0];
+    }
+    DrawLayer<kSplit>(0, control0);
+    DrawLayer<kSplit>(1, control1);
+    DrawSprites<kSplit>();
     if (!(dips[0] & 1)) { // (SW2's first switch: the picture turned over)
         std::reverse(m_picture.begin(), m_picture.end());
+        if constexpr (kSplit) {
+            for (std::vector<uint32_t> &layer : tap->layers) {
+                std::reverse(layer.begin(), layer.end());
+            }
+        }
     }
+}
+
+void Psikyo::Redraw() {
+    tap ? Compose<true>() : Compose<false>(); // (the scene export's, or the picture alone)
 }
 
 } // namespace spelunk

@@ -12,6 +12,6 @@ genre = "shmup"
 subgenre = ["vertical", "bullet-hell"]
 players = { max = 2, simultaneous = true, coop = true, versus = false }
 orientation = "vertical"
-controls = { stick = "8-way", buttons = 4 }
+controls = { stick = "8-way", buttons = 3 }
 status = "beta"
 features = ["online", "rollback", "training", "soundtrack", "side-art", "replays", "hit-boxes", "stages", "crt", "save-states"]

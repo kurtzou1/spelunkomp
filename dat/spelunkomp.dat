@@ -5,7 +5,7 @@
 	<header>
 		<name>Spelunkomp</name>
 		<description>Spelunkomp: the ROM sets its games play, and the files it reads of each</description>
-		<version>0.14.0-beta.1</version>
+		<version>0.15.0-beta.1</version>
 		<author>tmcleroy</author>
 		<homepage>https://github.com/tmcleroy/spelunkomp</homepage>
 		<url>https://github.com/tmcleroy/spelunkomp</url>
@@ -718,6 +718,25 @@
 		<rom name="raiden_2_seibu_bg-2.u0714" size="2097152" crc="a694a4bb" sha1="39c2614d0effc899fe58f735604283097769df77"/>
 		<rom name="snd.u1110" size="65536" crc="f51a28f9" sha1="7ae2e2ba0c8159a544a8fd2bb0c2c694ba849302"/>
 		<rom name="seibu7.u0724" size="131072" crc="c9ec9469" sha1="a29f480a1bee073be7a177096ef58e1887a5af24"/>
+	</game>
+	<game name="raidendx">
+		<description>Raiden DX (UK)</description>
+		<year>1994</year>
+		<manufacturer>Seibu Kaihatsu</manufacturer>
+		<rom name="1d.4n" size="524288" crc="14d725fc" sha1="f12806f64f069fdc4ee29b309a32f7ca00b36f93"/>
+		<rom name="2d.4p" size="524288" crc="5e7e45cb" sha1="94eff893b5335c522f1c063c3175b9bac87b0a25"/>
+		<rom name="3d.6n" size="524288" crc="f0a47e67" sha1="8cbd21993077b2e01295db6e343cae9e0e4bfefe"/>
+		<rom name="4d.6p" size="524288" crc="2a2003e8" sha1="f239b351759babe4683d16e745a5ac2f3c2ab06b"/>
+		<rom name="seibu_6.u1017" size="262144" crc="9a9196da" sha1="3d1ee67fb0d40a231ce04d10718f07ffb76db455"/>
+		<rom name="raiden_2_pcm.u1018" size="262144" crc="8cf0d17e" sha1="0fbe0b1e1ca5360c7c8329331408e3d799b4714c"/>
+		<rom name="raiden_2_obj-1.u0811" size="2097152" crc="ff08ef0b" sha1="a1858430e8171ca8bab785457ef60e151b5e5cf1"/>
+		<rom name="raiden_2_obj-2.u082" size="2097152" crc="638eb771" sha1="9774cc070e71668d7d1d20795502dccd21ca557b"/>
+		<rom name="dx_obj-3.u0837" size="2097152" crc="ba381227" sha1="dfc4d659aca1722a981fa56a31afabe66f444d5d"/>
+		<rom name="dx_obj-4.u0836" size="2097152" crc="65e50d19" sha1="c46147b4132abce7314b46bf419ce4773e024b05"/>
+		<rom name="dx_back-1.u075" size="2097152" crc="90970355" sha1="d71d57cd550a800f583550365102adb7b1b779fc"/>
+		<rom name="dx_back-2.u0714" size="2097152" crc="5799af3e" sha1="85d6532abd769da77bcba70bd2e77915af40f987"/>
+		<rom name="seibu_5.u1110" size="65536" crc="8c46857a" sha1="8b269cb20adf960ba4eb594d8add7739dbc9a837"/>
+		<rom name="seibu_7.u0724" size="131072" crc="c73986d4" sha1="d29345077753bda53560dedc95dd23f329e521d9"/>
 	</game>
 	<game name="rdft">
 		<description>Raiden Fighters (Germany)</description>

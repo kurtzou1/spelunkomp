@@ -57,7 +57,7 @@ constexpr uint32_t kPlayer1 = 0x100A90, kPlayer2 = 0x100AC0;
 // special attack (button 2: 00A570), 0x0F and up while a hit is dropped (01088C): 0x0F for the 0x68 frames after a
 // hit (flown still: 00AB94), 0x12 coming in, 0x15 flying off at a stage's end, 0x18 blowing up
 constexpr int kStateOut = 7, kStateChoosing = 8, kStateNotHit = 0x0F;
-constexpr int kStateFlown = 1, kStateSpecial = 2;
+constexpr int kStateFlown = 1, kStateSpecial = 2, kStateCharged = 3;
 // Where it is (words at +6 and +0xA: whole pixels, +6 across the board's 240 and +0xA along its 384, as the sprites
 // are placed: 037B4E)
 constexpr int kX = 6, kY = 0x0A;
@@ -79,8 +79,8 @@ constexpr uint32_t kEnergyBars = 0x0F;
 // --- Touch movement 1:1 ---
 // The robot's place is the 16.16 longs at kX and kY (the high words the whole pixels above), stepped by the stick at
 // 00B064 by the robot's speed (the long at 00A27C + 8 x its kind + 4), the whole pixels then kept within 16 to 224
-// across and 80 to 368 along (00B094 on). The player steers it while it is flown or through its special attack (00A672,
-// 00A5A4) and player 1 is in the game; after a hit the game pushes it back itself (00ABFA). (The attract show's
+// across and 80 to 368 along (00B094 on). The player steers it while it is flown, through its special attack (2:
+// 00A5A4) and through what the charged shot fires (3: 00A672), and player 1 is in the game; after a hit the game pushes it back itself (00ABFA). (The attract show's
 // demonstration flies it with bit 6 of kFlags and not bit 1, and leaves its record as it was through the screens after)
 constexpr int kEdgesAcross[2] = {0x10, 0xE0}, kEdgesAlong[2] = {0x50, 0x170};
 constexpr uint8_t kPlayer1In = 0x02, kDemonstration = 0x40;

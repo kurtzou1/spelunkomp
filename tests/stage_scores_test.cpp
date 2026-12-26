@@ -84,6 +84,18 @@ int main() {
         t.Take(2101, 960, 2);
         Is("rewound into the bonus and on", t, {{0, 500}, {1, 450}, {2, 10}});
     }
+    {
+        // (online play: a guess put right takes a little off the score; a new game still begins)
+        StageScores t;
+        t.Take(1, 0, 0, false, true);
+        t.Take(1000, 500, 1, false, true);
+        t.Take(1001, 480, 1, false, true);
+        t.Take(1100, 600, 1, false, true);
+        Is("a guess put right is no new game", t, {{0, 500}, {1, 100}});
+        t.Take(1200, 0, 0, false, true);
+        t.Take(1201, 10, 0, false, true);
+        Is("a new game online", t, {{0, 10}});
+    }
     s.Lost();
     s.Take(5000, 7000, 3);
     s.Take(5001, 7100, 3);

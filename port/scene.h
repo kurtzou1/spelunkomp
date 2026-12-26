@@ -14,6 +14,30 @@
 //    a run of draws from the same part of VRAM in the same way a layer ("draws-1"...), the picture's own pixels where
 //    a draw shows, and what each draw painted by itself where a later one covers it.
 //
+// The other boards are taken apart by their drawing code (machine/scene_tap.h, port/scene_split.h), which tells of each
+// layer as it draws. Nothing of it runs until a scene is asked for: a clip's frames as they are drawn; a still by
+// drawing again, or (where the board's memory has moved on) one frame run unseen and the board put back:
+//
+//  - Psikyo's 68EC020: "layer1", "sprites-behind" (under the second layer), "layer2", "sprites";
+//  - Psikyo's SH-2: for each priority from 0, its sprites ("sprites-p3"), each tile layer with lines of it
+//    ("layer2-p3"), and a line colour made solid there ("fill-p3");
+//  - the Seibu SPI board: "back-fill" (the back layer's clear pen), "back", "middle", "fore", "text", and the sprites
+//    of each priority ("sprites-p0" to "sprites-p3") where the board draws them among those;
+//  - Seibu's two-V30 board: "back", "sprites-behind", "front", "sprites", "text"; its COP board: "sprites-p0", "back",
+//    "sprites-p1", "middle", "sprites-p2", "front", "sprites-p3", "text";
+//  - the Super Kaneko Nova System: the two tile maps by their tiles' priorities ("layer1-p2", "layer2-p5") with the
+//    sprites' four ("sprites-p0" to "sprites-p3") among them;
+//  - the SSV board, which has a list and no layers: "background" (the tile rows under it all), then each run of the
+//    list's entries of one kind, in its order ("rows-1", "sprites-1"...);
+//  - Taito's F2: "text", "layer1", "layer2" and each sprite group ("sprites-p0" to "sprites-p3"), in the order the
+//    priority chip ranks them;
+//  - Toaplan's GP9001 boards: for each priority, the three layers and the sprites ("layer1-p4", "sprites-p4"), the text
+//    layer over all; with two chips, each chip's apart ("chip1-", "chip2-").
+//
+// In each, a layer has its own pixels also where one in front covers it (the sprites: the frontmost of a layer's own),
+// where it is the one seen the picture's pixel, blends and shadows and all, and a colour no layer drew that is not the
+// backdrop's is a layer at the back ("backdrop").
+//
 // Every layer of a scene is the picture's size, turned as the player sees it (a game made for a monitor on its side
 // stood up); scene.json says the shape of a pixel as the screen shows it (pixelAspect: wide over high). What the port
 // draws over the picture (the training tools' hit boxes and writing) is in it too, as layers of its own, and the hit
