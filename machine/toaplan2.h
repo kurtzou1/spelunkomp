@@ -69,6 +69,14 @@ public:
     bool HasEeprom() const {
         return m_bakraid || m_fixeight;
     }
+    // The GP9001 chips the board has (two on Batsugun's and Dogyuun's boards, one on the others, V-Five's too), and how
+    // two of them mix: 0 one chip, 1 Dogyuun's (the first drawn over the second), 2 Batsugun's (the board's GAL)
+    int VideoChips() const {
+        return m_batsugun && !m_vfive ? 2 : 1;
+    }
+    int VideoMix() const {
+        return m_dogyuun ? 1 : m_batsugun && !m_vfive ? 2 : 0;
+    }
     // The DIP switches and jumpers as the game reads them (1: on): the two banks of eight, the third bank with the region
     uint16_t dips[3] = {0, 0, 0};
     // The sound made, 16 bits, one channel, at 44,100 a second
@@ -132,6 +140,9 @@ public:
     bool noPicture = false;
     SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
     std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
+    // Whether the software model draws the picture (off when the GPU draws it, unless the two are being compared; a
+    // scene being exported keeps it on, its tap attached)
+    bool rasterize = true;
     // One frame less (Input latency): the sprite list copied as the frame ends, just before the picture, not as it
     // begins: the list the game has just written shown a frame sooner, nothing the game sees changed
     bool oneFrameLess = false;

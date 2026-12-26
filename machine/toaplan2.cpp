@@ -497,6 +497,10 @@ void Toaplan2::Serialize(Archive &ar) {
 }
 
 void Toaplan2::Redraw() {
+    // (the scene export's tap is told the picture as it is drawn, so drawing stays on while one is attached)
+    if (!rasterize && !tap) {
+        return;
+    }
     if (m_batsugun) {
         BatsugunDraw();
         return;

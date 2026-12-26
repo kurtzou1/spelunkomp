@@ -100,6 +100,9 @@ struct Gp9001 {
     void SetSpriteClockBudget(uint32_t clocks);
     uint32_t SpriteClockBudget() const;
     void ResetSpriteClockBudget();
+    // The palette's 4,096 colours themselves: the 2,048 entries, then the same entries in shades of `tint` (if not 0),
+    // as Colours looks them up (the GPU's palette texture, port/gpu_gp9001.cpp)
+    static void PaletteColours(const uint16_t *palette, uint32_t *out, uint32_t tint = 0);
     // (for the tools: how many sprites the last picture had, and what the budget cut)
     mutable uint32_t spritesDrawn = 0;        // (entries that began, whether or not cut short)
     mutable uint32_t spritesTruncated = 0;    // (started sprites cut short by the budget)

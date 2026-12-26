@@ -23,6 +23,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 
+### Changed
+
+- **Toaplan's second board drawn by the GPU**: the GP9001's three tile layers, sprites and text layer, and the two chips
+  mixed on Batsugun's and Dogyuun's boards, are drawn natively by the GPU, as the other boards are. The picture is the
+  same; the software model stays as the reference `--check-video` compares with.
+
 ### Fixed
 
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.

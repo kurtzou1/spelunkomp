@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// What the game program (port/main.cpp) does in the way of Toaplan's second board: the picture (the software model's,
-// shown by the GPU: port/gpu_toaplan2.h), the training tools' memory of the game (runtime/moments.h: the whole board),
-// the DIP switches as the board's settings, and the sound side's samples.
+// What the game program (port/main.cpp) does in the way of Toaplan's second board: the picture (the native renderer,
+// port/gpu_gp9001.h, drawing the GP9001 video chips as the blank leaves them; or the software model's), the training
+// tools' memory of the game (runtime/moments.h: the whole board), the DIP switches as the board's settings, and the
+// sound side's samples.
 #pragma once
 
 #include "../machine/toaplan2.h"
@@ -10,7 +11,7 @@
 #include "../runtime/game.h"
 #include "../runtime/moments.h"
 #include "../runtime/state.h"
-#include "gpu_toaplan2.h"
+#include "gpu_gp9001.h"
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
@@ -45,9 +46,11 @@ struct Hw {
     static constexpr const char *kStateHeader = "spelunkomp toaplan2 state 1 ";
 
     std::unique_ptr<Toaplan2> &board; // (the program's: made anew at a reset)
-    GpuToaplan2 gpu;
+    GpuGp9001 gpu;
     bool useGpu = false, checkVideo = false;
-    uint64_t renderedFrame = ~0ull;
+    uint64_t renderedFrame = ~0ull, checkedFrames = 0, wrongFrames = 0;
+    uint32_t maxSprites = 0;
+    std::string checkShots = getenv("SPELUNK_CHECK_SHOTS") ? getenv("SPELUNK_CHECK_SHOTS") : "";
 
     explicit Hw(std::unique_ptr<Toaplan2> &board)
         : board(board) {}
@@ -110,10 +113,12 @@ struct Hw {
 
     bool Init(SDL_Window *window, bool softwareOnly, bool check) {
         checkVideo = check;
-        useGpu = !softwareOnly && gpu.Init(window);
+        useGpu = !softwareOnly && gpu.Init(window, *board);
+        board->rasterize = !useGpu || checkVideo;
         return useGpu;
     }
     void Attach() {
+        board->rasterize = !useGpu || checkVideo;
         renderedFrame = ~0ull;
         if (useGpu) {
             board->Redraw();
@@ -137,7 +142,11 @@ struct Hw {
         return false;
     }
     void ReadScreen(uint32_t *out) {
-        board->Picture(out);
+        if (useGpu) {
+            gpu.ReadScreen(out);
+        } else {
+            board->Picture(out);
+        }
     }
     void StartShadeRead() {
         gpu.StartScreenRead(gpu.kShadeRead);
@@ -145,15 +154,14 @@ struct Hw {
     bool EndShadeRead(uint32_t *out) {
         return gpu.EndScreenRead(gpu.kShadeRead, out);
     }
-    // The board's picture to the GPU (once a frame; not for frames run unseen)
+    // The GP9001s as the last blank left them, drawn by the GPU (once a frame; not for frames run unseen)
     void Render(bool always = false) {
         if (!useGpu || (!always && (board->noPicture || board->frame == renderedFrame))) {
             return;
         }
         renderedFrame = board->frame;
-        m_pixels.resize(static_cast<size_t>(kWidth) * kHeight);
-        board->Picture(m_pixels.data());
-        gpu.Render(m_pixels.data());
+        gpu.Render(*board);
+        maxSprites = std::max(maxSprites, gpu.spritesDrawn);
     }
     // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front,
     // for each priority: the chip's three layers, then its sprites; the text layer over all (the boards with two
@@ -259,7 +267,31 @@ struct Hw {
         Render();
         return board->pictures == picturesBefore;
     }
-    void CheckFrame(uint64_t) {}
+    // --check-video: the GPU's picture against the software model's, pixel for pixel
+    void CheckFrame(uint64_t frameCount) {
+        if (!checkVideo || !useGpu) {
+            return;
+        }
+        std::vector<uint32_t> soft(static_cast<size_t>(kWidth) * kHeight), hard(soft.size());
+        board->Picture(soft.data());
+        gpu.ReadScreen(hard.data());
+        size_t wrong = 0;
+        for (size_t i = 0; i < soft.size(); i++) {
+            wrong += soft[i] != hard[i];
+        }
+        checkedFrames++;
+        if (wrong) {
+            wrongFrames++;
+            if (wrongFrames <= 5) {
+                fprintf(stderr, "check-video: frame %llu: %zu pixels differ (%u sprites)\n", static_cast<unsigned long long>(frameCount + 1), wrong,
+                        gpu.spritesDrawn);
+                if (!checkShots.empty()) {
+                    WritePng((checkShots + "-" + std::to_string(frameCount + 1) + "-soft.png").c_str(), soft.data(), kWidth, kHeight);
+                    WritePng((checkShots + "-" + std::to_string(frameCount + 1) + "-gpu.png").c_str(), hard.data(), kWidth, kHeight);
+                }
+            }
+        }
+    }
     void SetOverlay(const Hud &hud) {
         if (useGpu) {
             gpu.SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
@@ -358,11 +390,15 @@ struct Hw {
         gpu.PresentScreen(degrees / 90, to);
     }
     int Report() {
+        if (checkVideo && useGpu) {
+            fprintf(stderr, "check-video: %llu of %llu frames differed; most sprites in a frame: %u\n", static_cast<unsigned long long>(wrongFrames),
+                    static_cast<unsigned long long>(checkedFrames), maxSprites);
+        }
         if (getenv("SPELUNK_REPORT_STATE")) {
             fprintf(stderr, "state: frame %llu hash %016llx vram %016llx\n", static_cast<unsigned long long>(board->frame),
                     static_cast<unsigned long long>(board->StateHash()), 0ull);
         }
-        return 0;
+        return checkVideo && wrongFrames ? 1 : 0;
     }
 
 private:
@@ -370,7 +406,6 @@ private:
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;
-    std::vector<uint32_t> m_pixels;
     void Keep(std::vector<uint8_t> &into) {
         into.clear();
         Archive ar(into, true);

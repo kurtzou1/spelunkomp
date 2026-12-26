@@ -181,15 +181,19 @@ void Gp9001::Draw(uint32_t *out, SceneTap *tap) const {
     Colours(pens.data(), palette.data(), out, bulletTint);
 }
 
-void Gp9001::Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint) {
+void Gp9001::PaletteColours(const uint16_t *palette, uint32_t *out, uint32_t tint) {
     // (from 0x800: the same entries in shades of the bullets' tint, for the pens drawn with bit 11 set: bulletTiles)
+    for (unsigned n = 0; n < 0x800; n++) {
+        out[n] = Colour(palette[n]);
+    }
+    for (unsigned n = 0; n < 0x800; n++) {
+        out[0x800 + n] = tint ? Tinted(out[n], tint) : out[n];
+    }
+}
+
+void Gp9001::Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint) {
     uint32_t colours[0x1000];
-    for (unsigned n = 0; n < 0x800; n++) {
-        colours[n] = Colour(palette[n]);
-    }
-    for (unsigned n = 0; n < 0x800; n++) {
-        colours[0x800 + n] = tint ? Tinted(colours[n], tint) : colours[n];
-    }
+    PaletteColours(palette, colours, tint);
     for (size_t n = 0; n < static_cast<size_t>(kWidth) * kHeight; n++) {
         out[n] = colours[pens[n] & 0xFFF];
     }

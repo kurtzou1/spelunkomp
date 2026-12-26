@@ -41,7 +41,8 @@ def main():
                 continue
             name = path.stem + "_" + path.suffix[1:]
             spv, msl = compile_stage(path, tmp)
-            data = ", ".join(f"0x{b:02x}" for b in spv)
+            # (decimal bytes: the same values in fewer characters, keeping port/shaders.inc under the audit's 512 KB)
+            data = ", ".join(str(b) for b in spv)
             out.append(f"constexpr unsigned char k_{name}_spirv[] = {{{data}}};")
             lines = msl.replace("\\", "\\\\").replace('"', '\\"').split("\n")
             out.append(f"constexpr const char k_{name}_msl[] =")
