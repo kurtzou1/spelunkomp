@@ -295,6 +295,10 @@ namespace {
     void BeforeFrame(Board &board, const std::vector<int> &values) {
         g_target = values[1];
         g_toBossWanted = values[2] != 0;
+        // (a real game's ship out, for the stage and score: found here each frame, so that they only read)
+        if (g_realGame && !g_shipSeen) {
+            Members(board, NS::kShipKind, [](uint32_t) { g_shipSeen = true; });
+        }
         g_inner.beforeFrame(board, Inner(values));
         if (g_toBoss) {
             Write(board, ddpsdoj::kSafeFrames, 219);
@@ -356,11 +360,8 @@ const Game &ThisGame() {
                             0,
                             {}}});
         // (the stage played, for Side art's Follow the stage: in a real game, not the attract show's, once its ship is
-        // out; not while the ship is chosen)
+        // out, seen each frame in BeforeFrame; not while the ship is chosen. Here only read)
         g.stage = [](const Board &board) {
-            if (g_realGame && !g_shipSeen) {
-                Members(board, NS::kShipKind, [](uint32_t) { g_shipSeen = true; });
-            }
             return g_realGame && g_shipSeen ? static_cast<int>(Long(board, ddpsdoj::kStage)) : -1;
         };
         // (the score by stage: player 1's score while the stage above is known)

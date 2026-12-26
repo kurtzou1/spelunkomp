@@ -23,6 +23,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 
+### Fixed
+
+- **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
+
 ## 0.15.0-beta.1
 
 Four more games: Raiden, Raiden II and Raiden DX, on two more boards (Seibu's), with training features, and Guwange:
