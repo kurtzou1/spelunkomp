@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Black frame insertion with a shader** no longer goes black on a graphics driver that smooths the window by itself (an
   antialiasing override in NVIDIA's settings): the picture shown again was still copied the way that was mended for every
   other picture in 0.12.0.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
 - **Overlay text** (Display): Small, Medium (the usual), Large or Extra large, for online play's names, chat and readings and the
   FPS, speed and input lag readouts. They are larger than they were, each dot a whole pixel of the board's, with a dark outline,
   so they read on a CRT too. A match's code is as large as fits.
