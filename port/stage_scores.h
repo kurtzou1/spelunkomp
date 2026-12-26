@@ -13,6 +13,17 @@ namespace port {
 
 class StageScores {
 public:
+    // What a game's score and stage were after a frame of its own (port/main.cpp: read before run-ahead's frames, whose
+    // score may yet not be made: a hit foreseen, and the controls then changed). `corrected`: the frame may itself be
+    // put right later (online play's guesses)
+    struct Reading {
+        uint64_t frame = 0;
+        long long score = -1;
+        int stage = -1;
+        bool held = false;
+        int mode = 0;
+        bool corrected = false;
+    };
     struct Entry {
         uint64_t frame;  // (the board's frame it began at)
         int stage;
@@ -23,8 +34,9 @@ public:
     };
     // After a frame: the score and the stage, below 0 while no game is played (the lines stay the last game's until the
     // next begins). `held`: the stage before is still being paid (its bonus), though the game's stage has moved on: what
-    // the score gains is that stage's, and the new one's line begins with the score as it is
-    void Take(uint64_t frame, long long score, int stage, bool held = false) {
+    // the score gains is that stage's, and the new one's line begins with the score as it is.
+    // `corrected`: the score may go down a little with the game going on, a guess put right (online play)
+    void Take(uint64_t frame, long long score, int stage, bool held = false, bool corrected = false) {
         while (!m_entries.empty() && m_entries.back().frame > frame) {
             m_entries.pop_back();
         }
@@ -34,7 +46,7 @@ public:
             return;
         }
         // (the score gone down with the game going on: a new game)
-        const bool begins = m_entries.empty() || (!wentBack && score < m_score);
+        const bool begins = m_entries.empty() || (!wentBack && Begins(score, corrected));
         m_score = score;
         if (begins) {
             // (lines lost with a state from elsewhere: what was made before it is not this stage's)
@@ -82,6 +94,10 @@ public:
     }
     long long Score() const {
         return m_score;
+    }
+    // Whether this score after the last is a new game's (its first is 0, or near it), not a guess put right
+    bool Begins(long long score, bool corrected = false) const {
+        return score < (corrected ? m_score / 2 : m_score);
     }
 
 private:

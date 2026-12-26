@@ -30,6 +30,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 #include "sh3.h"
 #include "ymz280b.h"
 
@@ -108,6 +109,8 @@ public:
         Draw();
     }
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     uint32_t pictures = 0;
     bool oneFrameLess = false;
 
@@ -185,6 +188,9 @@ private:
     void DrawSprites();
     void DrawTilemap(std::vector<uint16_t> &bmp, std::vector<uint8_t> &flags, int which);
     void Draw();
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void Compose();
 
     // MSM6242 RTC (deterministic)
     uint8_t RtcRead(uint32_t offset) const;

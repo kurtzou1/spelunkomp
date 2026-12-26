@@ -3,6 +3,7 @@
 schema = 1
 id = "rdft"
 title = "Raiden Fighters"
+series = ["Raiden"]
 released = "1996"
 developer = ["Seibu Kaihatsu"]
 publisher = ["Tuning"]

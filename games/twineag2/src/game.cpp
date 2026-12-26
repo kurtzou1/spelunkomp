@@ -342,8 +342,12 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         // (free play is the board's switch: shmup's own, by the credits, is not used)
         Game g = shmup::MakeGame(0, f);
-        // (the score by stage: a game, its continue too; the attract show's demonstrations, which score, leave kMode 0)
-        static constexpr auto playing = [](const Board &board) { const uint8_t mode = Byte(board, kMode); return mode == kModeGame || mode == kModeGameToo; };
+        // (the score by stage: a game, its continue too; not the attract show's demonstrations, which score. The loop, which
+        // a game over leaves as it was, is asked too: the memory test at power on fills the other byte)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t loop = Byte(board, kPlayer1 + kLoopOffset);
+            return Byte(board, kPlayer1 + kInGameOffset) != 0 && loop >= 1 && loop <= 2;
+        };
         g.score = [](const Board &board) -> long long {
             const uint32_t score = static_cast<uint32_t>(Byte(board, kScore1)) | static_cast<uint32_t>(Byte(board, kScore1 + 1)) << 8 |
                                    static_cast<uint32_t>(Byte(board, kScore1 + 2)) << 16 | static_cast<uint32_t>(Byte(board, kScore1 + 3)) << 24;
@@ -351,13 +355,16 @@ const Game &ThisGame() {
         };
         g.stage = [](const Board &board) {
             const int stage = Byte(board, kStage), loop = Byte(board, kPlayer1 + kLoopOffset);
-            return playing(board) && stage < 3 && loop >= 1 && loop <= 2 ? (loop - 1) * 3 + stage : -1;
+            return playing(board) && stage < 3 ? (loop - 1) * 3 + stage : -1;
         };
+        // (the bombs' bonus is paid after the game has moved on to the next stage)
+        g.stagePaying = [](const Board &board) { return playing(board) && Byte(board, kStageShown) != Byte(board, kStage) + 1; };
         g.stageNames = f.stages;
         for (int stage = 1; stage <= 3; stage++) {
             g.stageNames.push_back("Loop 2, stage " + std::to_string(stage));
         }
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_pending); ar.Pod(g_heldIn); };
         g.shipAt = ShipAt;
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {

@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -91,14 +92,36 @@ private:
     std::vector<NativeDraw> m_planDraws;
     std::vector<int32_t> m_planLists, m_planTiles;
     std::vector<uint16_t> m_pixels;
-    void PlanDraws(SDL_GPUCommandBuffer *cmd, const NativeDraw *draws, uint32_t count, bool join);
+    void PlanDraws(const NativeDraw *draws, uint32_t count, bool join);
     // A list's draws put into the fewest passes their reads and writes allow (Gpu::Schedule in gpu.cpp)
     void Schedule(SDL_GPUCommandBuffer *cmd, const NativeDraw *draws, uint32_t count);
+    // An area of VRAM and where its pixels are while a list is put into passes: there (page -1), or in the room, (dx, dy)
+    // from there: rows of the VRAM textures under VRAM's own, in pages (Gpu::Schedule)
+    static constexpr int kRoomRows = 1024, kPage = 512, kPages = Blitter::kVramWidth / kPage * (kRoomRows / kPage);
+    static constexpr int kAllRows = Blitter::kVramHeight + kRoomRows;
+    struct Part {
+        Rect area;
+        int dx, dy, page;
+    };
+    struct Page {
+        uint32_t pass, last; // (the pass its places are drawn in, plus one; the latest that drew or read there)
+        int kept;            // (how many of m_places are in it)
+        int x, y, tall;      // (its next place)
+    };
+    std::vector<Part> m_places, m_from, m_to; // (m_places: what is kept in the room, none over another)
+    std::array<Page, kPages> m_pages{};
+    std::vector<Rect> m_rest, m_next;
+    std::vector<NativeDraw> m_placed; // (the list's draws, each in the parts its places make)
+    bool PlaceApart(uint32_t level, Part &part);
+    void Parts(const Rect &area, std::vector<Part> &out);
+    static bool Meet(const Rect &a, const Rect &b) { return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1; }
+    static void Without(const Rect &r, const Rect &cut, std::vector<Rect> &out);
     static constexpr size_t kAreasMost = 32;
     // (a small pass's own target, made when first needed: the smallest of these that holds the pass's areas)
     static constexpr int kScratches = 3;
     static constexpr int kScratchSize[kScratches] = {256, 1024, 2048};
     SDL_GPUTexture *m_scratch[kScratches] = {}; // (a pass's areas apart: past this, into its first)
+    std::vector<SDL_Point> m_spots; // (where in it each of the pass's areas is drawn)
     std::vector<uint16_t> m_cellWrite, m_cellRead;
     std::vector<uint32_t> m_touched, m_level, m_passStart, m_passAt, m_areaOf, m_areaInto;
     std::vector<NativeDraw> m_byPass, m_part;
@@ -117,7 +140,7 @@ private:
     std::vector<Rect> m_kept[kJournals];
     std::vector<uint32_t> m_counts;
 
-    void Keep(SDL_GPUCommandBuffer *cmd, const Rect &area);
+    void Keep(SDL_GPUCommandBuffer *cmd, const Rect &written);
 };
 
 } // namespace spelunk

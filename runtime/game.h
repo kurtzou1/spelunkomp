@@ -8,6 +8,7 @@
 #include "../recomp-common/menu.h"
 #include "../recomp-common/settings.h"
 #include "own_shader.h"
+#include "state.h"
 
 #include <cstdint>
 #include <string>
@@ -99,14 +100,28 @@ struct Game {
     // within where the game's own steering takes the ship, and given back so; with `put` false only that, the ship
     // left where it is. False: not now (no ship the player's: one lost and falling, the title)
     bool (*moveShip)(Board &board, float &x, float &y, bool put) = nullptr;
+    // What moveShip and the port's part in the game's own step after it keep from one frame to the next, outside the
+    // board (none: nothing): written or read, kept and put back beside the board (a replay's start, rewind, the practice
+    // point), so that the game goes on from there as it did
+    void (*shipKept)(Archive &ar) = nullptr;
     // Player 1's ship's place as moveShip takes it: the middle of its box as hitBoxes gives it, but not rounded to the
     // whole pixels a game may test boxes in, so that following the finger 1:1 knows exactly where the ship went (none:
     // hitBoxes'). False: no ship of player 1's in the boxes
     bool (*shipAt)(const Board &board, float &x, float &y) = nullptr;
     // The touch controls' buttons (port/touch.h: shown by what they do, as the game's `buttons` name them) as this game
     // wants them now: a game whose player chooses where its buttons are (Dai-Fukkatsu's control select, whose Type B
-    // swaps Full auto and Hyper) has them moved there. The keys' and a gamepad's are the player's own, as bound
+    // swaps Full auto and Hyper) has them moved there, or one pressing Start too on a screen that takes nothing else
+    // (kTouchStart: Raiden DX's missions). The keys' and a gamepad's are the player's own, as bound
+    static constexpr uint32_t kTouchStart = 1u << 8; // (Start among them, above the board's eight: port/bindings.h's)
     uint32_t (*touchButtons)(const Board &board, uint32_t bits) = nullptr;
+    // Whether the game is in what its second button brings, where the touch controls' top button keeps that one held in the
+    // shot's place (port/touch.h's Switch) and it ends by itself (Muchi Muchi Pork!'s Lard form, its gauge run out): the
+    // shot is fired again once it has ended
+    bool (*touchHolding)(const Board &board) = nullptr;
+    // Whether the shot held is charged, where the touch controls' top button holds it from a tap (port/touch.h's Hold) and
+    // each character takes a time of its own (Psikyo's: 30 to 165 frames): let go then, not after game.cfg's frames,
+    // which are the most
+    bool (*touchCharged)(const Board &board) = nullptr;
     // A touch button's name as what it does now, where the game changes that (Dai-Fukkatsu's Power style, whose bomb
     // button switches its shot to Boost and back): `button` its place in `buttons` (0 the first); nullptr its own name
     const char *(*touchLabel)(const Board &board, int button) = nullptr;
@@ -189,5 +204,8 @@ enum class ToolkitFeature { Screen, Scaling, Shader, ScanlineDirection, RunAhead
 size_t FeatureIndex(ToolkitFeature feature);
 // (the Shader feature's Your own: kYourOwnShader, runtime/own_shader.h)
 size_t FeatureIndex(const std::string &name);
+// Whether the feature at `at` has a value `value` (--features NAME=VALUE: a choice's first is 0, so Start at stage's sixth
+// is 5). Says on stderr what it takes when not: a stage past the last is one the game has no beginning for
+bool FeatureTakes(size_t at, int value);
 
 } // namespace spelunk

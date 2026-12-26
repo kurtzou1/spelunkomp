@@ -36,24 +36,33 @@ namespace port {
 class TouchControls {
 public:
     // `buttons`: the game's names for its buttons ("Shot|Bomb|...")
-    // (autoShotHides: the game's buttons, by their names in buttons, not shown with Auto shot: game.cfg's
-    // touch_auto_shot_hides. autoShotTop: Auto shot's top button where the game's shot held is no laser, game.cfg's
-    // touch_auto_shot_top: "NAME", one of the game's buttons (Gunbird 2's Charge); "Hold NAME FRAMES", the shot held
-    // alone that long from a tap, and as long as the button is (Dragon Blaze's Magic, the Strikers' Charge); "Switch
-    // NAME", the second of the game's buttons fired by turns in place of the shot until it is pressed again (Sol
-    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser);
-    // "Lock", FOCUS's place UNLOCK and LOCK, held from the start (Deathsmiles' lock shot). autoShotBoth: the big button
-    // in place of BOMB pressing the first two together, game.cfg's touch_auto_shot_both (Sol Divide's Magic; "NAME
-    // FRAMES", pressed that long from a tap), or, where the game has a bomb too, a button between FOCUS and BOMB
-    // (Deathsmiles' Power). autoShotBomb: the button in BOMB's place where the game has none of that name, game.cfg's
-    // touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier), or "Shot NAME", a button of that name pressing the shot alone
-    // (Pink Sweets' Rose: its Rose Cracker); else the one named Bomb, wherever it is (Muchi Muchi Pork!'s third), else
-    // the second. autoShotTurn: where the first two buttons are a shot each way (Deathsmiles' left and right), a big
-    // button of that name, by BOMB, choosing which is fired (and held), game.cfg's touch_auto_shot_turn: the second
-    // first)
+    // What Auto shot makes of them, game.cfg's touch_auto_shot_..., each empty where the game needs none:
+    // hides: the game's buttons, by their names in buttons, not shown with Auto shot (and a Full auto not fired in the
+    // shot's place either: a board that comes with it off, DoDonPachi's).
+    // fires: what it fires, else the first button by turns, or the game's Full auto: "Held", the shot held, where the
+    // game's own fire is faster than presses (V-Five); "Held NAME", another button held (Raiden DX's own rapid shot);
+    // "NAME", another by turns (Suicide Club's third).
+    // top: the top button, FOCUS and RAPID where the shot held is a laser or the like, else
+    //   "NAME", one of the game's buttons (Gunbird 2's Charge); "Alone NAME", the shot let go while it is pressed (Pink
+    //   Sweets' Formation); "Hold NAME FRAMES", the shot held alone that long from a tap,
+    //   or until the game has it charged (Ship::charged),
+    //   and as long as the button is (the Strikers' Charge); "Rest NAME FRAMES", the shot let go that long, and as long
+    //   as the button is, then fired again (Batrider's Aura); "Switch NAME", the second button fired by turns in place
+    //   of the shot until it is pressed again (Sol Divide's Sword), or held where the shot is (Muchi Muchi Pork!'s Lard
+    //   attack, a form taken until the shot is pressed); "Focus NAME", FOCUS as ever, holding that button
+    //   instead of the shot (ESP Ra.De.'s Laser), or, with another one fired, as well; "Lock", "Unlock", FOCUS's place
+    //   LOCK and UNLOCK, held from the start (Deathsmiles' lock shot) or not (Ibara's options, still at an angle while
+    //   it is); "None", no button there in play, where the shot held does nothing (Hotdog Storm).
+    // both: the first two together, the big button in BOMB's place (Sol Divide's Magic), or one between the top one and
+    // BOMB where the game has a bomb too (Deathsmiles' Power); "NAME FRAMES", pressed that long from a tap.
+    // bomb: the button in BOMB's place where the game has none of that name (ESP Ra.De.'s Guard barrier), or "Rest NAME
+    // FRAMES", the shot let go, as the top's (Pink Sweets' Rose: its Rose Cracker charges while nothing is fired, and
+    // comes with the next shot); else the one named Bomb, wherever it is (Muchi Muchi Pork!'s third), else the second.
+    // turn: where the first two buttons are a shot each way (Deathsmiles' left and right), a big button of that name, by
+    // BOMB, choosing which is fired (and held): the second first
     explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
                            const std::string &autoShotBoth = "", const std::string &autoShotBomb = "",
-                           const std::string &autoShotTurn = "");
+                           const std::string &autoShotTurn = "", const std::string &autoShotFires = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -86,6 +95,17 @@ public:
         // the shot held is a screen where the game does not let the ship fire, a boss's end and a stage's tally: the
         // top button is the shot there, pressed to hurry it on, as before a game)
         std::function<bool()> firing;
+        // (Auto shot's Switch: whether the game is in what the second button brings, Game::touchHolding. Once it was and
+        // is no more, the shot is fired again)
+        std::function<bool()> holding;
+        // (Auto shot's Hold: whether the shot held is charged, Game::touchCharged: let go then)
+        std::function<bool()> charged;
+        // (Direct: which way the field's sides are, where it can be wider than the picture: 0 across, 1 up and down, in a
+        // game that scrolls sideways)
+        int sides = 0;
+        // (whether the game is still at its own frame, begun before the screen's last: slowed down, as on the board.
+        // Nothing is read or put until it is done)
+        std::function<bool()> busy;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
@@ -141,11 +161,13 @@ private:
     int Hit(float x, float y) const;
     // (what a control presses now: Auto shot's top button the game's own there, touch_auto_shot_top)
     uint32_t Presses(int control) const;
+    // (Auto shot's top button in play where the game has none, touch_auto_shot_top's None: neither drawn nor pressed)
+    bool Hidden(size_t control) const;
     // (Auto shot's top button pressed in play: FOCUS/RAPID or SWORD/SHOT, chosen, not held)
     bool TopChooses() const;
     std::string AutoTop() const;
     bool InStick(float x, float y) const;
-    uint32_t Steer(bool menuOpen);
+    uint32_t Steer(bool menuOpen), SteerNow(bool menuOpen);
     void Changed() {
         m_changed = true;
     }
@@ -178,29 +200,39 @@ private:
     // (Auto shot: on, FOCUS chosen (Shot held), a ship in play, FOCUS and BOMB at the right; the game's Full auto)
     bool m_autoShot = false, m_focused = false, m_playing = false, m_buttonsRight = false;
     uint32_t m_fullAuto = 0, m_autoShotHidden = 0;
-    // (Auto shot's top button in play, game.cfg's touch_auto_shot_top: FOCUS/RAPID; one of the game's buttons; the shot
-    // held alone for m_holdFrames from a tap (m_holdLeft still to go); or which of the shot and the game's second button
-    // is fired by turns (m_switched: the second))
-    enum class Top { kFocus, kButton, kHold, kSwitch };
+    // (Auto shot's top button in play, game.cfg's touch_auto_shot_top: FOCUS/RAPID; one of the game's buttons, the shot
+    // let go meanwhile with m_topAlone; the shot held alone, or let go, for m_holdFrames from a tap (m_holdLeft,
+    // m_restLeft still to go); which of the shot and the game's second button is fired by turns (m_switched: the
+    // second); or none)
+    enum class Top { kFocus, kButton, kHold, kRest, kSwitch, kNone };
     Top m_top = Top::kFocus;
-    int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0;
+    int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0, m_restLeft = 0;
+    // (m_topAlone's button: the frames still to go of its press from a tap, and those it has been down)
+    int m_aloneLeft = 0, m_aloneFor = 0;
+    bool m_topAlone = false, m_rested = false; // (m_rested: the shot let go, or held alone, at the last read)
     int m_focusButton = 0; // (what FOCUS holds: the shot, or touch_auto_shot_top's Focus NAME)
-    bool m_focusFirst = false; // (FOCUS chosen from the start, and again where it would be let go: Lock)
+    // (FOCUS chosen from the start, and again where it would be let go: Lock; named LOCK and UNLOCK)
+    bool m_focusFirst = false, m_focusLocks = false;
+    // (touch_auto_shot_fires: the shot held, and which of the game's buttons is the shot, its turns counted)
+    bool m_fireHeld = false;
+    int m_shotButton = 0;
+    uint32_t m_turns = 0;
     std::string m_topName;
-    bool m_switched = false;
+    bool m_switched = false, m_holdingSeen = false; // (m_holdingSeen: Ship::holding, since it was switched)
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;
     int m_bothControl = -1, m_castLeft = 0, m_castPress = 0;
     bool m_bothBig = false; // (the big one: the game has no bomb)
-    // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second; or a button pressing
-    // the shot alone, m_bombShot its name, m_bombShotLeft the frames still to go of its press from a tap)
-    int m_bomb = 1, m_bombControl = -1, m_bombShotLeft = 0;
-    std::string m_bombShot;
+    // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second; or a button letting the
+    // shot go, m_bombRest its name, for m_restFrames from a tap)
+    int m_bomb = 1, m_bombControl = -1, m_restFrames = 0;
+    std::string m_bombRest;
     // (touch_auto_shot_turn: its name, which control it is, and which of the first two is fired now)
     std::string m_turnName;
     int m_turnControl = -1, m_side = 0;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
+    int m_awayFor = 0;    // (and those since it was in play)
     // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
     int m_quietFor = 0;
@@ -225,10 +257,13 @@ private:
     bool m_direct = false, m_put = false;
     float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
     int m_pushed[2] = {0, 0};
+    // (the field's side the finger holds the ship against, -1, 0 or 1, and where it is)
+    int m_against = 0;
+    float m_edge = 0;
     float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
-    // (Direct, in the game's slowdown: frames of the screen in a row in which the game's own frame did not run, the
-    // ship not moved at all where it was put or pushed; the stick then held as it was, nothing put, until it runs)
+    // (Direct, in the game's slowdown: frames of the screen in a row in which the ship's step was still to come)
     int m_late = 0;
+    uint32_t m_steered = 0; // (the last frame's steering: held while the game is still at its frame, Ship::busy)
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
     std::map<SDL_FingerID, Finger> m_fingers;            // each finger down

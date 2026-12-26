@@ -133,7 +133,7 @@ Arcade-Raiden_MiSTer. No code of either is here.
 
 ## MAME: Seibu's board with the COP (BSD-3-Clause, as above, and LGPL-2.1-or-later)
 
-The memory map, registers, switches, layers, colours and order of drawing of Raiden II's board, and the list of its colours that are
+The memory map, registers, switches, layers, colours and order of drawing of Raiden II's and Raiden DX's boards, and the list of its colours that are
 seen through (machine/seibucop.cpp, machine/seibucop.h, machine/seibucop_video.cpp), were written with MAME's
 `src/mame/seibu/raiden2.cpp` and `raiden2_v.cpp` (Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina), `seibu_crtc.cpp`
 (Angelo Salese) and `sei25x_rise1x_spr.cpp` as the reference, and what each command, copy and sort of the COP does
@@ -247,6 +247,11 @@ domain (the Unlicense), whichever one chooses; xBRZ (Hyllian, Zenju) and ScaleFX
 includes MIT; the stock pass (libretro), ossc (DariusG), integer-scaling-scanlines and CRT Newpixie's frame picture
 (`crtframe.png`, not drawn unless its Use Frame Image parameter is turned on) with no notice, and crt-geom-mini's
 linearize pass none either.
+
+The CRT DOS presets (`shaders/retro-crisis/`) are by Retro Crisis, from the
+[GDV-NTSC pack](https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC) (2026.09.27), GPL-3.0, with their names and paths
+changed. They draw with guest(r) and Dr. Venom's NTSC version of CRT Guest from slang-shaders, GPL-2.0-or-later, whose
+three NTSC passes say only that they are based on Themaister's NTSC shader.
 
 ## FPGA cores for MiSTer: the 68000 boards' bus (read, not copied)
 

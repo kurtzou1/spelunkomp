@@ -28,6 +28,10 @@ constexpr uint32_t kStage = 0x0C1FB588u;      // the stage being played, from 0 
 constexpr uint32_t kInGame = 0x0C1FB6D3u;
 constexpr uint32_t kScore1 = 0x0C1FBC30u;
 constexpr int kScoreDigits = 10;
+// The stage's results are on (the high half: 1 from kStage moving on, the boss's last items still coming in, until they
+// are paid; as Mushihimesama's, games/mushisam/src/mushisam.h): what the score gains then is still the stage's before.
+// Found 2026-12-24 by RAM dumps of the results against play
+constexpr uint32_t kResults = 0x0C1FB654u;
 // The sound chip's sequences a boss comes on to (Mushihimesama's numbers; checked on the trip to stage 1's boss)
 constexpr int kBossTunes[] = {4, 5, 16, 17};
 

@@ -42,6 +42,9 @@ namespace {
     constexpr unsigned kForms = 0x200 * 8 * 5 * 2;
     struct Lookup {
         uint16_t row[kForms];
+        void Copy(unsigned from, unsigned to) {
+            std::copy_n(row + from * 8 * 5 * 2, 8 * 5 * 2, row + to * 8 * 5 * 2);
+        }
         Lookup() {
             memset(row, 0, sizeof(row));
             for (unsigned i = 0; i < sizeof(kTimes) / sizeof(kTimes[0]); i++) {
@@ -50,6 +53,14 @@ namespace {
                     row[((t.opcode * 8u + g) * 5 + t.mode) * 2 + t.jumped] = static_cast<uint16_t>(i + 1);
                 }
             }
+            // The recordings have one register of the eight in each of these (INC, DEC, PUSH, POP, MOV of a byte and of a word),
+            // and 80 for 82, which is the same: the others take the same clocks
+            for (const unsigned first : {0x40u, 0x48u, 0x50u, 0x58u, 0xB0u, 0xB8u}) {
+                for (unsigned r = 1; r < 8; r++) {
+                    Copy(first, first + r);
+                }
+            }
+            Copy(0x80, 0x82);
         }
     };
     const Lookup &Forms() {
@@ -65,6 +76,11 @@ namespace {
         return !(v & 1);
     }
 } // namespace
+
+bool V30::Timed(unsigned opcode) {
+    const uint16_t *row = Forms().row + opcode * 8 * 5 * 2;
+    return std::any_of(row, row + 8 * 5 * 2, [](uint16_t r) { return r != 0; });
+}
 
 V30::V30(V30Bus &bus)
     : m_bus(bus) {

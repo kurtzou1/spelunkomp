@@ -266,6 +266,14 @@ uint64_t BlocksChecked() {
 uint64_t BlocksUnsure() {
     return 0;
 }
+void SetCheckContinue(bool) {}
+uint64_t BlocksMismatched() {
+    return 0;
+}
+const std::vector<CheckMismatch> &CheckMismatches() {
+    static const std::vector<CheckMismatch> none;
+    return none;
+}
 #else
 
 namespace {
@@ -281,6 +289,9 @@ namespace {
     bool g_sideUnsure = false;
     uint64_t g_blocksUnsure = 0;
     uint64_t g_blocksChecked = 0;
+    // (--json: every block that differed, and whether the check keeps going after one)
+    std::vector<CheckMismatch> g_mismatches;
+    bool g_checkContinue = false;
 
     uint32_t RawRead(M68K &c, uint32_t address, unsigned size) {
         if (native::kOddWords && size && (address & 1)) {
@@ -387,6 +398,18 @@ uint64_t BlocksChecked() {
 
 uint64_t BlocksUnsure() {
     return g_blocksUnsure;
+}
+
+void SetCheckContinue(bool on) {
+    g_checkContinue = on;
+}
+
+uint64_t BlocksMismatched() {
+    return static_cast<uint64_t>(g_mismatches.size());
+}
+
+const std::vector<CheckMismatch> &CheckMismatches() {
+    return g_mismatches;
 }
 
 void M68K::RunChecked(uint64_t until, bool exact) {
@@ -505,6 +528,62 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             n.cycles -= before.cycles;
             i.cycles -= before.cycles;
             b.cycles = 0;
+            auto toCheck = [](const Regs &r) {
+                CheckRegs out;
+                memcpy(out.d, r.d, sizeof(out.d));
+                memcpy(out.a, r.a, sizeof(out.a));
+                out.otherSP = r.otherSP;
+                out.pc = r.pc;
+                out.c = r.c, out.v = r.v, out.z = r.z, out.n = r.n, out.x = r.x;
+                out.supervisor = r.supervisor, out.trace = r.trace, out.stopped = r.stopped;
+                out.mask = r.mask;
+                out.cycles = r.cycles;
+                return out;
+            };
+            auto toCheckWrites = [](const std::vector<Access> &writes) {
+                std::vector<CheckWrite> out;
+                out.reserve(writes.size());
+                for (const Access &w : writes) {
+                    out.push_back(CheckWrite{w.address, w.value, w.size});
+                }
+                return out;
+            };
+            CheckMismatch mismatch;
+            mismatch.index = g_blocksChecked;
+            mismatch.pc = before.pc;
+            mismatch.before = toCheck(b);
+            mismatch.expected = toCheck(i);
+            mismatch.got = toCheck(n);
+            mismatch.expectedWrites = toCheckWrites(g_interpreterWrites);
+            mismatch.gotWrites = toCheckWrites(split);
+            // (the first field that differs, in a fixed order; writes when the registers and flags agree)
+            mismatch.firstDifference = [&]() -> std::string {
+                for (int r = 0; r < 8; r++) {
+                    if (mismatch.expected.d[r] != mismatch.got.d[r]) return "d" + std::to_string(r);
+                }
+                for (int r = 0; r < 8; r++) {
+                    if (mismatch.expected.a[r] != mismatch.got.a[r]) return "a" + std::to_string(r);
+                }
+                if (mismatch.expected.otherSP != mismatch.got.otherSP) return "otherSP";
+                if (mismatch.expected.pc != mismatch.got.pc) return "pc";
+                if (mismatch.expected.c != mismatch.got.c) return "c";
+                if (mismatch.expected.v != mismatch.got.v) return "v";
+                if (mismatch.expected.z != mismatch.got.z) return "z";
+                if (mismatch.expected.n != mismatch.got.n) return "n";
+                if (mismatch.expected.x != mismatch.got.x) return "x";
+                if (mismatch.expected.supervisor != mismatch.got.supervisor) return "supervisor";
+                if (mismatch.expected.trace != mismatch.got.trace) return "trace";
+                if (mismatch.expected.stopped != mismatch.got.stopped) return "stopped";
+                if (mismatch.expected.mask != mismatch.got.mask) return "mask";
+                if (mismatch.expected.cycles != mismatch.got.cycles) return "cycles";
+                if (mismatch.expectedWrites.size() != mismatch.gotWrites.size()) return "writes";
+                for (size_t k = 0; k < mismatch.expectedWrites.size(); k++) {
+                    const CheckWrite &e = mismatch.expectedWrites[k], &w = mismatch.gotWrites[k];
+                    if (e.address != w.address || e.size != w.size || e.value != w.value) return "writes";
+                }
+                return "unknown";
+            }();
+            g_mismatches.push_back(std::move(mismatch));
             show("before", b);
             show("interpreter", i);
             show("translated", n);
@@ -517,7 +596,9 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             };
             list("interpreter", g_interpreterWrites);
             list("translated", split);
-            exit(3);
+            if (!g_checkContinue) {
+                exit(3);
+            }
         }
     }
 }

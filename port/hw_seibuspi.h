@@ -15,6 +15,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -152,9 +153,31 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front, as
+    // the board draws them: the back layer, the middle, the fore and the text, the sprites of each priority among them
+    // (the back layer's clear pen, under the sprites, apart)
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                static const SplitLayer kLayers[] = {
+                    {"back-fill", "scroll", 16, ""}, {"back", "scroll", 16, ""}, {"sprites-p0", "objects", 16, ""},
+                    {"back", "scroll", 16, ""}, {"sprites-p1", "objects", 16, ""}, {"middle", "scroll", 16, ""},
+                    {"sprites-p1", "objects", 16, ""}, {"sprites-p2", "objects", 16, ""}, {"fore", "scroll", 16, ""},
+                    {"sprites-p3", "objects", 16, ""}, {"text", "scroll", 8, ""},
+                };
+                return kLayers[n];
+            },
+            SwapRedBlue);
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -322,6 +345,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false;
     std::vector<uint8_t> m_point, m_now;

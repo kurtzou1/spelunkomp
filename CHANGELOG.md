@@ -5,13 +5,44 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
-
 ### Added
 
+- **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
+- **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
+  file of machine-readable JSON (`spelunk-check68k-1`): the counts, every mismatching block's registers, flags, cycles
+  and writes (before, expected, got) and its `exit_status`. Without `--json`, the human output and exit codes are unchanged.
 - **`tools/fx68kbench`: a synthetic 68k instruction-form bench** (issue #213). A small, ROM-free corpus of MC68000UM/ISA
   instruction forms (DIVU, DIVS, MOVEM, ABCD, Bcc, STOP, MOVE, interrupts and odd-address accesses) checked against
   the port's interpreter, with an optional external fx68k reference check.
+
+## 0.15.0-beta.1
+
+Four more games: Raiden, Raiden II and Raiden DX, on two more boards (Seibu's), with training features, and Guwange:
+Omen, an arrangement of Guwange Blue Label. The controller's sticks can be given to any action, the text over the
+picture comes in four sizes, scenes can be exported on every board, and three CRT DOS shaders are added. On Android,
+Auto shot and touch movement 1:1 come to more games, and Muchi Muchi Pork! and Deathsmiles no longer slow down twice on
+some phones. Score by stage no longer loses its stages with Run-ahead on.
+
+### Added
+
+- **Overlay text** (Display): Small, Medium (the usual), Large or Extra large, for online play's names, chat and readings and the
+  FPS, speed and input lag readouts. They are larger than they were, each dot a whole pixel of the board's, with a dark outline,
+  so they read on a CRT too. A match's code is as large as fits.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
+- **Scene export on every board.** Save scene and Record clip now also work for the Psikyo, Seibu, Super Kaneko Nova
+  System, SSV, Taito F2 and Toaplan games: tile layers, sprites (by priority where the board has them) and text apart,
+  each layer whole also where another covers it ([docs/FEATURES.md](docs/FEATURES.md#scene-export)).
+- **Raiden, Raiden II and Raiden DX measured against the FPGA cores**: the CPUs keep the cores' time to within some tens of clocks
+  a frame, after a fault was put right in how long some of the V30's instructions take. How long the COP of Raiden II and DX
+  takes is still not known ([docs/SEIBUV30.md](docs/SEIBUV30.md), [docs/SEIBUCOP.md](docs/SEIBUCOP.md)).
+- **Raiden, Raiden II and Raiden DX: scores kept and side art.** Their rankings are kept from one launch to the next (the
+  boards forget them at power off), and Display > Side art has their titles and fighters, drawn without the writing over them.
+- **Raiden DX** (issue #399), on Raiden II's board with its own banks and third button (a faster shot). All three missions, with
+  free play, straight to the title, the board's settings, and the training features: Start at stage (each stage of Bravo and
+  Charlie, the extra stage too), Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. The COP's time is
+  not known, as in Raiden II ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)).
 - **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
   unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
   Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a
@@ -45,15 +76,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
   with the guard barrier in BOMB's place (ESP Ra.De.'s FOCUS holding its laser, its own button), Space Bomber with
   Capture, and Sol Divide with the MAGIC and SWORD/SHOT it was given (neither was ever seen). Deathsmiles and its
   MegaBlack Label fire the way the character faces, the lock shot held from the start (UNLOCK, LOCK), with a big TURN
-  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker. Espgaluda's buttons
-  named as they are (Kakusei, Guard barrier, Full auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and
-  Guwange's Button C (its Blue Label's too), which do nothing in play, are not shown.
-- **Touch movement 1:1 in eight more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden
-  Fighters, Truxton II, DoDonPachi II, Storm Blade and Twin Eagle II. In all eight the field is wider than the screen,
-  and the view follows the ship sideways as it does with the game's own steering; in Truxton II and DoDonPachi II,
-  whose view catches up a frame or more late, the ship stays under the finger while it does. In Twin Eagle II a shot's
-  push back does not move the ship off the finger, and a ship spinning after a hit is steered too.
-
+  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker, which lets the shot go
+  while its gauge fills (a tap for as long as it takes, or as long as it is held), Pink Sweets FORM and SPEED too, for
+  the Rose Hips' formation and the ship's speed. Espgaluda's buttons named as they are (Kakusei, Guard barrier, Full
+  auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and Guwange's Button C (its Blue Label's and Omen's
+  too), which do nothing in play, are not shown.
+- **Touch movement 1:1 in twelve more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden, Raiden II,
+  Raiden DX and Raiden Fighters, Truxton II, DoDonPachi II, Storm Blade, Twin Eagle II and Gun Frontier. In all twelve
+  the field is wider than the screen, and the view follows the ship sideways as it does with the game's own steering; in
+  Truxton II, DoDonPachi II and Gun Frontier, whose view catches up a frame or more late, the ship stays under the finger
+  while it does. In Twin Eagle II a shot's push back does not move the ship off the finger, and a ship spinning after a
+  hit is steered too.
 - **The game window remembers where it was and how large it was**, in windowed mode: each game's `settings.ini` keeps
   its place and size (`[window]`) and puts them back at the next start where its title bar can still be grabbed on a
   screen. The window's shape (`shape`) is kept too: when the picture's shape, or the side art or gadgets widen it,
@@ -62,14 +95,50 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+- **Gadgets in Tate mode** follow Display > Menu orientation: on a monitor turned on its side they are turned with the game and
+  stand in columns above and below the picture.
+- **Replays with Touch movement 1:1** (Android): a replay can be recorded with it on, and plays exactly as it was; so does
+  the practice point's replay of the last attempt. It was let go while one was recorded, as a replay kept only the
+  controls and not where the ship was put. Such a replay is of a new format, not played by a build before this one;
+  replays recorded before play as ever.
 - **Battle Garegga's tinted bullets** cost less each frame: their shades now come from a table of the 256 brightness
   values instead of a power worked out for each of the 2,048 palette entries; the picture is the same.
 - **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
   session, a jump in a replay), in place of the glimpses of the game racing there.
 - **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
+- **Auto shot's top button says what the shot held does in each game** (Android), every button having been measured in all
+  of them. It is not always a focused shot: CHARGE in Mazinger Z and Raiden Fighters, BOOST in Kingdom Grandprix (the
+  speed booster), LOCK in Ibara and Air Gallet (the options stay at their angle, or where they are). In Batrider and
+  Battle Bakraid, where it is the shot let go that charges, AURA lets it go for the aura and the stronger attack after
+  it. Where the shot held does nothing more than the shot by turns there is no button: Battle Garegga, Dogyuun, FixEight,
+  Gun Frontier, Hotdog Storm, Raiden, Raiden II, Raiden DX, Sengeki Striker, Sorcer Striker, Storm Blade, Truxton II,
+  Twin Eagle II and V-Five.
 
 ### Fixed
 
+- **Black frame insertion with a shader** no longer goes black on a graphics driver that smooths the window by itself (an
+  antialiasing override in NVIDIA's settings): the picture shown again was still copied the way that was mended for every
+  other picture in 0.12.0.
+- **Score by stage lost the stages before and kept no best** in the middle of a game, with Run-ahead on, in every game: a hit
+  shown a frame or two ahead and then not made took the score down, which was read as a new game. The gadget now reads
+  the game's own frames only.
+- `--features` on the command line refuses a value a feature does not have, and lists the ones it has. `start_stage=6` in Gun
+  Frontier asked for a seventh stage (they count from 0: the sixth is 5) and stopped on a white screen. The menu was right.
+- **Muchi Muchi Pork and Deathsmiles on phones**: where the board slows down, some phones slowed down again on top of it,
+  unevenly and with the sound breaking up. These games make their zoomed pictures in the same few places of the video
+  memory, hundreds a frame, and the GPU waited for each before the next; now each has a place of its own. The board's
+  slowdown and the pictures are the same as before ([docs/NATIVE.md](docs/NATIVE.md)).
+- **PGM games (Ketsui, DoDonPachi Dai-Ou-Jou): sound after the test menu's Exit**: leaving the test menu resets the
+  sound chip while the board runs, and the reset made a silent sample for every sample time since power on, so the game
+  was silent for as long as it had run; the chip's clock now goes on from the reset.
+- **Score by stage in SaiDaiOuJou, Mushihimesama Matsuri, Raiden II, Raiden DX and Twin Eagle II** counts a stage's
+  results (items, hits, no miss, bombs, medals) in the stage they were made in: these games pay them after moving on to
+  the next stage, and they were counted there. Best scores kept for a stage before this may be off by a bonus.
+- **Score by stage in Twin Eagle II** goes on through the second stage, where it stopped, and ends with the game.
+- **Score by stage in Sorcer Striker** has a line for each of its seven stages and the second loop's: every stage from the
+  second on was counted as stage 2, and a new game could begin there. Best scores kept for its stages 1 and 2 before
+  this may be wrong.
 - **Big Picture flashed on Windows**: a console window opened and closed behind it over and over, bringing up the task
   bar, when a game without a video was shown. The game now plays in Big Picture with no window of its own.
 - **Big Picture plays a game never started before**: its live picture did not come until the game had been played once.
@@ -89,6 +158,36 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Formation; they were the other way round.
 - **`tools/pgm_board.py` leaves no temporary folder behind**: every run copied the player's ROMs into the system's
   temporary directory and never removed it.
+- **Auto shot fires** (Android) **in Muchi Muchi Pork!, Pink Sweets, its Suicide Club and Ibara**, where it pressed a Full
+  auto button the games never read; in DoDonPachi, whose board comes with Full auto off; and in Kingdom Grandprix and
+  FixEight, where Touch movement did not follow the finger either (the ship was looked for at a moment when the game's
+  lists are empty). V-Five's shot is held, which fires nearly twice as fast as pressing it again and again,
+  and so is Raiden DX's own rapid shot.
+- **Touch controls with run-ahead on** (Android): in Mushihimesama, Matsuri and Space Bomber the ship was not found, so that
+  it did not follow the finger and Auto shot did not fire.
+- **Touch movement 1:1 at the sides of a field wider than the picture** (Android): with the finger the view stopped 15 to
+  40 pixels short of the field's side in DonPachi, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihimesama, Batsugun, Air
+  Gallet, Truxton II, the Raiden games and others, where it goes on only as the stick is pushed against the edge.
+- **Raiden Fighters' backgrounds** came apart from the view under Touch movement 1:1 (Android), and showed what is beyond
+  the map at the side.
+- **Touch movement 1:1 in the board's own slowdown** (Android): the ship is put only between the game's frames, never in the
+  middle of one that takes two or more of the screen's. There the ship lost part of the finger's way, as in Muchi Muchi
+  Pork! and Deathsmiles.
+- **Raiden DX's missions**, which only Start picks, take the shot too (Android), and Matsuri's mode, shot and ship are no
+  longer chosen by Auto shot firing.
+- **CHARGE holds the shot until it is charged** (Android), as long as each character takes, lit meanwhile: it was held too
+  short for two of Samurai Aces' six and some of Gunbird's, and far too long in Strikers 1945 and Tengai. In Mazinger Z
+  Touch movement 1:1 goes on through the beam.
+- **TURN in Deathsmiles** (Android) does nothing between two stages, and each stage begins with the character firing the way
+  it goes, not as TURN was left.
+- **LARD in Muchi Muchi Pork!** (Android) takes the Lard form and fires its laser until SHOT is pressed or the meter is
+  empty: the shot, fired again at once, ended it before it began.
+- **Sound on Android** goes to the phone at the phone's own rate: at the games' own, Samurai Aces, Raiden II and Raiden DX
+  crackled.
+- **Buttons named as what they do**: Ibara has three, the third its Formation; Muchi Muchi Pork! has three and Storm Blade
+  two; V-Five's second takes a power-up from its bar, it is no bomb; Pink Sweets' second is the Rose Hips' formation, and
+  Suicide Club's third is its shot, the first slowing the ship.
+- **Touch buttons with a long name** have it in letters as large as fit, no longer half the size of the others'.
 
 ## 0.14.0-beta.1
 

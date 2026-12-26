@@ -174,6 +174,19 @@ namespace {
         y = static_cast<float>(Long(board, ship + kShipAcross)) / 65536.0f - static_cast<float>(Long(board, kCamera + kCameraAcross) >> 16);
         return true;
     }
+    // The camera's step across as the game keeps it (kCameraWent), where 1:1 has put it since: from where it was drawn last
+    // (kScrollX), the way it was put counted in, so that the backgrounds that go by that step go with it. Told by the
+    // board's own RAM: a frame run unseen and taken back changes nothing
+    constexpr uint64_t kNever = ~uint64_t(0), kLateMost = 8; // (the game's own frame can take a few of the board's)
+    uint64_t g_cameraPutIn = kNever;
+    void CameraWent(I386 &cpu, void *context) {
+        const Board &board = *static_cast<const Board *>(context);
+        if (g_cameraPutIn != kNever && board.frame <= g_cameraPutIn + kLateMost && g_cameraPutIn <= board.frame + kLateMost &&
+            cpu.Reg(I386::EBP) == kCamera) {
+            const uint16_t went = static_cast<uint16_t>(Word(board, kCamera + kCameraAcross + 2) - Word(board, kScrollX));
+            cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
+        }
+    }
     // Touch movement 1:1 (Game::moveShip): player 1's ship put where (x, y) is in the picture, within the steering's
     // edges. While the camera follows, it is put as well, the ship by it: as far along its way as the ship's place
     // after the frame's step is along its own (as the stick keeps them; the stick held as the port holds it: towards a
@@ -219,6 +232,7 @@ namespace {
         if (put) {
             if (camera != Long(board, kCamera + kCameraAcross)) {
                 PutLong(board, kCamera + kCameraAcross, camera);
+                g_cameraPutIn = board.frame;
             }
             PutLong(board, ship + kShipAcross, shipAcross);
             PutLong(board, ship + kShipAlong, shipAlong);
@@ -272,7 +286,13 @@ const Game &ThisGame() {
             before(board, values);
             FreePlay(board, values[0] != 0);
         };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            board.cpu.SetHook(kCameraWent, CameraWent, &board);
+        };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_cameraPutIn); };
         g.shipAt = ShipAt;
         return g;
     }();
