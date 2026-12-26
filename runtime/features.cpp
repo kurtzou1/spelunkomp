@@ -524,8 +524,8 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             list.push_back({"touch_direct", "Controls", "Touch movement 1:1",
                             "The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: "
                             "it is put there each frame, not steered at the game's own speed. Easier than the board, so off "
-                            "unless chosen. Not while a replay is recorded or online, where the finger is followed as ever; "
-                            "a practice point's replay of the last attempt does not follow it.",
+                            "unless chosen. Not online, where the finger is followed as ever. A replay, and a practice point's "
+                            "of the last attempt, play it as it was.",
                             0, {}});
         }
 #endif

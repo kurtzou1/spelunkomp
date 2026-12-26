@@ -212,6 +212,13 @@ const Game &ThisGame() {
             board.cpu.SetHook(kStepTaken, StepTaken, &board);
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_steeredIn);
+            ar.Pod(g_askedIn);
+            ar.Pod(g_to);
+            ar.Pod(g_from);
+            ar.Pod(g_put);
+        };
         g.shipAt = ShipAt;
         return g;
     }();

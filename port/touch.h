@@ -43,11 +43,13 @@ public:
     // game's own fire is faster than presses (V-Five); "Held NAME", another button held (Raiden DX's own rapid shot);
     // "NAME", another by turns (Suicide Club's third).
     // top: the top button, FOCUS and RAPID where the shot held is a laser or the like, else
-    //   "NAME", one of the game's buttons (Gunbird 2's Charge); "Alone NAME", the shot let go while it is pressed (Muchi
-    //   Muchi Pork!'s Lard attack, which the shot ends); "Hold NAME FRAMES", the shot held alone that long from a tap,
+    //   "NAME", one of the game's buttons (Gunbird 2's Charge); "Alone NAME", the shot let go while it is pressed (Pink
+    //   Sweets' Formation); "Hold NAME FRAMES", the shot held alone that long from a tap,
+    //   or until the game has it charged (Ship::charged),
     //   and as long as the button is (the Strikers' Charge); "Rest NAME FRAMES", the shot let go that long, and as long
     //   as the button is, then fired again (Batrider's Aura); "Switch NAME", the second button fired by turns in place
-    //   of the shot until it is pressed again (Sol Divide's Sword); "Focus NAME", FOCUS as ever, holding that button
+    //   of the shot until it is pressed again (Sol Divide's Sword), or held where the shot is (Muchi Muchi Pork!'s Lard
+    //   attack, a form taken until the shot is pressed); "Focus NAME", FOCUS as ever, holding that button
     //   instead of the shot (ESP Ra.De.'s Laser), or, with another one fired, as well; "Lock", "Unlock", FOCUS's place
     //   LOCK and UNLOCK, held from the start (Deathsmiles' lock shot) or not (Ibara's options, still at an angle while
     //   it is); "None", no button there in play, where the shot held does nothing (Hotdog Storm).
@@ -93,6 +95,17 @@ public:
         // the shot held is a screen where the game does not let the ship fire, a boss's end and a stage's tally: the
         // top button is the shot there, pressed to hurry it on, as before a game)
         std::function<bool()> firing;
+        // (Auto shot's Switch: whether the game is in what the second button brings, Game::touchHolding. Once it was and
+        // is no more, the shot is fired again)
+        std::function<bool()> holding;
+        // (Auto shot's Hold: whether the shot held is charged, Game::touchCharged: let go then)
+        std::function<bool()> charged;
+        // (Direct: which way the field's sides are, where it can be wider than the picture: 0 across, 1 up and down, in a
+        // game that scrolls sideways)
+        int sides = 0;
+        // (whether the game is still at its own frame, begun before the screen's last: slowed down, as on the board.
+        // Nothing is read or put until it is done)
+        std::function<bool()> busy;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
@@ -154,7 +167,7 @@ private:
     bool TopChooses() const;
     std::string AutoTop() const;
     bool InStick(float x, float y) const;
-    uint32_t Steer(bool menuOpen);
+    uint32_t Steer(bool menuOpen), SteerNow(bool menuOpen);
     void Changed() {
         m_changed = true;
     }
@@ -205,7 +218,7 @@ private:
     int m_shotButton = 0;
     uint32_t m_turns = 0;
     std::string m_topName;
-    bool m_switched = false;
+    bool m_switched = false, m_holdingSeen = false; // (m_holdingSeen: Ship::holding, since it was switched)
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;
@@ -219,6 +232,7 @@ private:
     std::string m_turnName;
     int m_turnControl = -1, m_side = 0;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
+    int m_awayFor = 0;    // (and those since it was in play)
     // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
     int m_quietFor = 0;
@@ -243,10 +257,13 @@ private:
     bool m_direct = false, m_put = false;
     float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
     int m_pushed[2] = {0, 0};
+    // (the field's side the finger holds the ship against, -1, 0 or 1, and where it is)
+    int m_against = 0;
+    float m_edge = 0;
     float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
-    // (Direct, in the game's slowdown: frames of the screen in a row in which the game's own frame did not run, the
-    // ship not moved at all where it was put or pushed; the stick then held as it was, nothing put, until it runs)
+    // (Direct, in the game's slowdown: frames of the screen in a row in which the ship's step was still to come)
     int m_late = 0;
+    uint32_t m_steered = 0; // (the last frame's steering: held while the game is still at its frame, Ship::busy)
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
     std::map<SDL_FingerID, Finger> m_fingers;            // each finger down

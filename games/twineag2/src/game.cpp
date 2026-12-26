@@ -364,6 +364,7 @@ const Game &ThisGame() {
             g.stageNames.push_back("Loop 2, stage " + std::to_string(stage));
         }
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_pending); ar.Pod(g_heldIn); };
         g.shipAt = ShipAt;
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {

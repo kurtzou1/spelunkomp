@@ -108,7 +108,7 @@ namespace {
         using namespace mazinger;
         const int state = Word(board, kPlayer1);
         const uint8_t flags = board.ram[kFlags & 0xFFFF];
-        return (state == kStateFlown || state == kStateSpecial) && (flags & (kPlayer1In | kDemonstration)) == kPlayer1In;
+        return (state == kStateFlown || state == kStateSpecial || state == kStateCharged) && (flags & (kPlayer1In | kDemonstration)) == kPlayer1In;
     }
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace mazinger;

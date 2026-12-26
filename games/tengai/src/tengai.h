@@ -112,4 +112,10 @@ constexpr int kEnemyHurtBy = 0xD0, kEnemyPhase = 0xD4, kEnemyFlags = 0xE4;
 constexpr uint32_t kShots = 0xFE5400;
 constexpr int kShotSize = 0x60, kShotCount = 64;
 
+// --- The charge (Auto shot's CHARGE: Game::touchCharged; found 2026-12-24 by RAM dumps every 4 frames of the shot held) ---
+// Player 1's: bit 3 once the shot held is charged, let go then for the attack: after some 40 frames, or 60 for two of the
+// five (counted in the word at 0xFE346C). 0 with no power-up yet: nothing to charge
+constexpr uint32_t kChargeState = 0xFE348C;
+constexpr uint16_t kCharged = 0x08;
+
 } // namespace spelunk::tengai

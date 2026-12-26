@@ -281,6 +281,8 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(mmpork::kCredits, f);
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (Auto shot's LARD: the form with something left in the meter; at none the shot is fired again, which ends it)
+        g.touchHolding = [](const Board &board) { return board.ram[mmpork::kLardForm & (SH3::kRamSize - 1)] != 0 && Word(board, mmpork::kLard) > 0; };
         // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
         // show's demonstrations, and the time between games, leave it 0)
         static constexpr auto stagePlayed = [](const Board &board) {

@@ -232,7 +232,7 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"Auto shot buttons", "자동 샷 버튼"},
     {"Where Auto shot puts FOCUS/RAPID and BOMB, one over the other: at the left, your right hand steering the ship, or at the right, your left hand steering it (Coin and Start then at the left).", "자동 샷에서 FOCUS/RAPID와 BOMB을 위아래로 놓을 위치입니다. 왼쪽이면 오른손으로 기체를 움직이고, 오른쪽이면 왼손으로 움직입니다(이때 동전과 Start는 왼쪽)."},
     {"Touch movement 1:1", "터치 이동 1:1"},
-    {"The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: it is put there each frame, not steered at the game's own speed. Easier than the board, so off unless chosen. Not while a replay is recorded or online, where the finger is followed as ever; a practice point's replay of the last attempt does not follow it.", "Cave의 휴대전화 이식작처럼 기체가 손가락의 거리와 속도 그대로 움직입니다. 게임의 이동 속도로 조종하는 대신 매 프레임 그 위치에 놓습니다. 기판보다 쉬우므로 선택하지 않으면 꺼져 있습니다. 리플레이 녹화 중이나 온라인에서는 적용되지 않고 평소처럼 손가락을 따라가며, 연습 지점의 마지막 시도 다시 보기에도 반영되지 않습니다."},
+    {"The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: it is put there each frame, not steered at the game's own speed. Easier than the board, so off unless chosen. Not online, where the finger is followed as ever. A replay, and a practice point's of the last attempt, play it as it was.", "Cave의 휴대전화 이식작처럼 기체가 손가락의 거리와 속도 그대로 움직입니다. 게임의 이동 속도로 조종하는 대신 매 프레임 그 위치에 놓습니다. 기판보다 쉬우므로 선택하지 않으면 꺼져 있습니다. 온라인에서는 적용되지 않고 평소처럼 손가락을 따라갑니다. 리플레이와 연습 지점의 마지막 시도 다시 보기에서는 플레이한 그대로 재현됩니다."},
     {"Yellow", "노랑"},
     {"Red", "빨강"},
     {"Orange", "주황"},
