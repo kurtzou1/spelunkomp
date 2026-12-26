@@ -5,17 +5,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- **Black frame insertion with a shader** no longer goes black on a graphics driver that smooths the window by itself (an
-  antialiasing override in NVIDIA's settings): the picture shown again was still copied the way that was mended for every
-  other picture in 0.12.0.
-- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
-- **Overlay text** (Display): Small, Medium (the usual), Large or Extra large, for online play's names, chat and readings and the
-  FPS, speed and input lag readouts. They are larger than they were, each dot a whole pixel of the board's, with a dark outline,
-  so they read on a CRT too. A match's code is as large as fits.
-- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+## 0.15.0-beta.1
+
+Four more games: Raiden, Raiden II and Raiden DX, on two more boards (Seibu's), with training features, and Guwange:
+Omen, an arrangement of Guwange Blue Label. The controller's sticks can be given to any action, the text over the
+picture comes in four sizes, scenes can be exported on every board, and three CRT DOS shaders are added. On Android,
+Auto shot and touch movement 1:1 come to more games, and Muchi Muchi Pork! and Deathsmiles no longer slow down twice on
+some phones. Score by stage no longer loses its stages with Run-ahead on.
 
 ### Added
 
+- **Overlay text** (Display): Small, Medium (the usual), Large or Extra large, for online play's names, chat and readings and the
+  FPS, speed and input lag readouts. They are larger than they were, each dot a whole pixel of the board's, with a dark outline,
+  so they read on a CRT too. A match's code is as large as fits.
+- **Android TV**: the app is listed among a TV's apps, with a picture of its own.
 - **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
   (softer, the colours bleeding) and with scanlines.
 - **Scene export on every board.** Save scene and Record clip now also work for the Psikyo, Seibu, Super Kaneko Nova
@@ -82,6 +85,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+- **Gadgets in Tate mode** follow Display > Menu orientation: on a monitor turned on its side they are turned with the game and
+  stand in columns above and below the picture.
 - **Replays with Touch movement 1:1** (Android): a replay can be recorded with it on, and plays exactly as it was; so does
   the practice point's replay of the last attempt. It was let go while one was recorded, as a replay kept only the
   controls and not where the ship was put. Such a replay is of a new format, not played by a build before this one;
@@ -101,6 +107,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Black frame insertion with a shader** no longer goes black on a graphics driver that smooths the window by itself (an
+  antialiasing override in NVIDIA's settings): the picture shown again was still copied the way that was mended for every
+  other picture in 0.12.0.
 - **Score by stage lost the stages before and kept no best** in the middle of a game, with Run-ahead on, in every game: a hit
   shown a frame or two ahead and then not made took the score down, which was read as a new game. The gadget now reads
   the game's own frames only.
