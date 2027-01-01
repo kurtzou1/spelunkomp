@@ -32,7 +32,7 @@ for file in $changed; do
             id=$(echo "$file" | cut -d/ -f2)
             [ ! -f "games/$id/game.cfg" ] || picked="$picked $id" ;;
         docs/*|*.md|LICENSE|dat/*|android/*|online/*|tools/release/*|tools/dodge/*.py|tools/dodge/*.html|tools/diorama/*|\
-        tools/shadow/*|tools/romdat.py|tools/audit.sh|tools/affected_games.sh|.github/ISSUE_TEMPLATE/*)
+        tools/shadow/*|tools/check_gen.sh|tools/translate_all.sh|tools/romdat.py|tools/audit.sh|tools/affected_games.sh|.github/ISSUE_TEMPLATE/*)
             ;;
         machine/psikyosh*|runtime/romset_psikyosh.cpp|runtime/psikyosh_game.h|port/headless_psikyosh.cpp)
             picked="$picked $(on_board psikyosh)" ;;
