@@ -93,6 +93,7 @@ public:
         m_showInputs = false;
         m_showCorner = false;
         m_showLine = false;
+        m_bar = -1;
         m_texts.clear();
     }
     // The Overlay font (the feature "overlay_font"): the frame's words in letters of the screen's own size
@@ -233,6 +234,16 @@ public:
         m_words += '\n';
         m_line = words;
         m_showLine = true;
+    }
+    // A replay's bar along the top: how much of it is behind (0 to 1), and where its stages begin
+    void Bar(float done, const std::vector<float> &begun) {
+        m_bar = done;
+        m_barBegun = begun;
+        m_words += "B:" + std::to_string(static_cast<int>(done * 2000));
+        for (const float at : begun) {
+            m_words += "," + std::to_string(static_cast<int>(at * 2000));
+        }
+        m_words += "\n";
     }
     // The Overlay text the frame's words are written in (a change draws them again)
     void Size(recomp::overlay::Size size) {
@@ -416,6 +427,15 @@ private:
     // The words (all but the marks) on the picture m_to is (width x height: this one's, or the turned screen's)
     void Words(int width, int height) {
         const recomp::text::Canvas canvas{m_to, width, height};
+        if (m_bar >= 0) {
+            const int x = width / 24, w = width - 2 * x, y = height / 48, h = std::max(height / 120, 4);
+            Box(x - 2, y - 2, w + 4, h + 4, 0xC0000000u);
+            Box(x, y, w, h, 0xFF605048u);
+            Box(x, y, static_cast<int>(static_cast<float>(w) * m_bar), h, 0xFFFFD278u);
+            for (const float at : m_barBegun) {
+                Box(x + static_cast<int>(static_cast<float>(w - 3) * at), y - h / 2, 3, 2 * h, 0xFFFFFFFFu);
+            }
+        }
         if (!m_note.empty() && m_words.find("N:") != std::string::npos) {
             // (a long one, a shader's error say, in lines across the picture)
             const float dot = Dot(), most = static_cast<float>(width) - 48;
@@ -641,6 +661,8 @@ private:
     }
     bool m_drawn = false, m_showInputs = false, m_showCorner = false, m_showLine = false;
     std::string m_corner, m_line;
+    float m_bar = -1; // (under 0: none)
+    std::vector<float> m_barBegun;
     uint32_t m_inputs = 0;
     int m_turn = 0;
     std::vector<uint32_t> m_upright, m_turned; // (the words upright, and turned: m_turn)

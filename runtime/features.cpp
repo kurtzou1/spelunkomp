@@ -548,12 +548,12 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                             "Bomb are one over the other at the left (Auto shot buttons) and Menu in the middle; Full "
                             "auto has no button, the profile fires it. Other buttons still work as usual.",
                             0, {"Arcade", "Auto shot"}});
-            // (port/touch.h's FingersOnly, for a game with a shot and a bomb and no more to press)
+            // (port/touch.h's FingersOnly, for a game with little more to press than its shot)
             if (!GameConfigValue("touch_fingers_only").empty()) {
-                list.back().description += " Fingers only is Auto shot with no FOCUS and no BOMB on show: the first finger "
-                                           "steers and fires, and nothing is fired without one. A second finger on the "
-                                           "picture is Bomb; under or beside it, FOCUS, until the next tap, or while held. The room "
-                                           "about the picture says which it is, RAPID or FOCUS.";
+                list.back().description += " Fingers only is Auto shot without its buttons: the first finger steers and fires, "
+                                           "and nothing is fired without one. A second finger under or beside the picture is "
+                                           "what the large word there says, or changes it, until the next tap or while held; on "
+                                           "the picture it is Bomb, unless the word is.";
                 list.back().choices.push_back("Fingers only");
             }
             list.push_back({"touch_buttons", "Controls", "Auto shot buttons",

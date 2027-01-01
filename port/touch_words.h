@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 //
-// RAPID and FOCUS in letters as large as the room beside the picture (touch.h's FingersOnly), where the buttons' dots would be
-// a hand wide: Anybody's, those of the two words alone. Drawn with stb_truetype, as recomp-common/overlay_letters.h's are.
+// A word in letters as large as the room beside the picture (touch.h's FingersOnly), where the buttons' dots would be a hand
+// wide: Anybody's, its capitals alone. Drawn with stb_truetype, as recomp-common/overlay_letters.h's are.
 #pragma once
 
 #include <cstdint>

@@ -16,6 +16,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and power yours and the ghost beside you.
 - **Ghosts folder**: put ghost files there (Show ghosts folder, in Capture, Replays) and choose one by name under Ghost. Each game lists
   its own, and says who played it. Ghosts made for the Switch port work, and so does Play against the ghost with the run inside them.
+- **Watching a replay**: stop it and go a frame back or on, jump to the stage before or the next, and change its speed, all with the
+  game's own controls, so a gamepad has them too. A bar shows how far it is and where its stages begin. By Arcade Laoban, from the
+  Switch port.
 - **Replays went wrong where Start was pressed** in a frame in which the game reads no controls, as on Truxton II's title: the press was
   recorded a frame late. Replays recorded before stay as they are.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
@@ -69,6 +72,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Less work for the SH-2 games** (Strikers 1945 II and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki
   Striker), most with Slowdown on Arcade perfect: the turns a game spends waiting for the next frame are worked out at once. The games run the same,
   frame for frame. By Arcade Laoban, from the Switch port.
+- **Fingers only in most games** (Android, Touch profile; issue #396), 59 more: a second finger on the picture is Bomb; under or
+  beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
+  Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
+  there. Five games with one command more, such as Ibara, keep one button on show for it.
+- **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
+- **Nostradamus closed as soon as it began with Auto shot** (Android): it has one button, and the profile looked for a second.
 
 ## 0.16.1-beta.1
 

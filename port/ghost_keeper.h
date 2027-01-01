@@ -129,7 +129,11 @@ public:
     }
     // Its frame `at` (from 0) was just run: what was kept after it, before the game was taken back, is gone. Frames missed (a
     // replay taken over that had none kept): no ghost
-    void Keep(const Seen &seen, uint64_t at) {
+    // (`again`: played, every frame is as it was the first time, so one gone back to is left as it is)
+    void Keep(const Seen &seen, uint64_t at, bool again = false) {
+        if (again && at < m_made.frames.size()) {
+            return;
+        }
         if (!m_whole || !seen.looked) {
             m_whole = false;
             return;

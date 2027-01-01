@@ -62,9 +62,12 @@ public:
     // comes with the next shot); else the one named Bomb, wherever it is (Muchi Muchi Pork!'s third), else the second.
     // turn: where the first two buttons are a shot each way (Deathsmiles' left and right), a big button of that name, by
     // BOMB, choosing which is fired (and held): the second first
+    // fingers (touch_fingers_only, FingersOnly's): "yes", or where its second finger presses what, "OUTSIDE|PICTURE|BUTTON", each
+    // as its button says in play (Pink Sweets' "Rose|Speed|Form")
     explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
                            const std::string &autoShotBoth = "", const std::string &autoShotBomb = "",
-                           const std::string &autoShotTurn = "", const std::string &autoShotFires = "");
+                           const std::string &autoShotTurn = "", const std::string &autoShotFires = "",
+                           const std::string &fingersOnly = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -120,9 +123,12 @@ public:
     void Direct(bool on);
     // Android's optional profile. Only offered for games with Shot and Bomb as the first two buttons.
     void AutoShot(bool on);
-    // Auto shot with no FOCUS and no BOMB on show in play: the finger followed fires as long as it is down, and nothing is
-    // fired without one. A second one pressed on the picture is BOMB; anywhere else away from the buttons, FOCUS: from a tap,
-    // until the next; held, until it is lifted. The room about the picture says which of RAPID and FOCUS it is, very dark
+    // Auto shot with no buttons on show in play: the finger followed fires as long as it is down, and nothing is fired without
+    // one. A second one presses by where it is: on the picture BOMB; anywhere else away from the buttons the top button (or,
+    // with none there, the game's one other), or BOMB in a game with nothing else to press, the picture then nothing. It is as
+    // the button, a tap or as long as it stays; FOCUS and the like from a tap until the next, or held, until it is lifted. A
+    // game with one more yet has that on show, as large as BOMB and where it is. The room about the picture has a word, very
+    // large and very dark: which is on (RAPID, FOCUS), or what is pressed there (CHARGE, BOMB)
     void FingersOnly(bool on);
     // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
     void ButtonsRight(bool on);
@@ -195,18 +201,27 @@ private:
         int reads;   // frames it has been read in
         float x, y;  // where it went down, and where it is now
         float nowX, nowY;
-        bool focused = false; // (kFocusing: what it chose as it went down)
+        bool chosen = false; // (kChoosing: what it chose as it went down)
     };
     // (a stray finger: one put down away from the buttons while another holds the stick or is followed, as a thumb
     // that missed its button does. It does nothing, and the other keeps steering; slid onto a button, it presses it)
     static constexpr int kFollowing = -2, kStray = -3;
-    // (FingersOnly's second finger: choosing FOCUS or back, and pressing BOMB once, neither of them anything else until it is
-    // lifted; and the frames of a hold, a choice let go with the finger)
-    static constexpr int kFocusing = -4, kSpent = -5, kHeldFocus = 15;
+    // (FingersOnly's second finger choosing FOCUS or back, and nothing else until it is lifted; and the frames of a hold, a
+    // choice let go with the finger)
+    static constexpr int kChoosing = -4, kHeldChoice = 15;
     bool m_fingersOnly = false;
     bool Followed() const; // (a finger followed now)
     bool FingersPlay() const; // (FingersOnly's ways hold now: a ship in play that can fire)
-    TouchWord m_word;           // (RAPID or FOCUS as last drawn, and which, how tall)
+    // (the controls a second finger presses outside the picture and on it, and the one still on show, in BOMB's place; -1:
+    // none. And their names, where the game says which: touch_fingers_only)
+    int m_outside = -1, m_inside = -1, m_third = -1;
+    std::vector<std::string> m_zones;
+    int Zone(float x, float y) const; // (the control a second finger presses there)
+    const Control &Placed(size_t control) const; // (where a control is now)
+    bool &Chosen() { // (what the top button chooses: FOCUS, or the second button in the shot's place)
+        return m_top == Top::kSwitch ? m_switched : m_focused;
+    }
+    TouchWord m_word;           // (the room's word as last drawn, and which, how tall)
     std::string m_wordSaid;
     float m_wordTall = 0;
     // Following the finger: the ship's place and the finger's when the two were tied (none yet: tied at the next

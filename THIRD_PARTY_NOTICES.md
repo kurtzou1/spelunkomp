@@ -346,7 +346,7 @@ SIL Open Font License 1.1). The font itself is not included.
 
 ### The touch controls' large words
 
-`third_party/anybody_letters.inc` is ten letters, those of RAPID and FOCUS, of [Anybody](https://github.com/Etcetera-Type-Co/Anybody)
+`third_party/anybody_letters.inc` is the capital letters of [Anybody](https://github.com/Etcetera-Type-Co/Anybody)
 (Copyright 2020 The Anybody Project Authors), under the SIL Open Font License 1.1 (`third_party/Anybody-OFL.txt`).
 
 ### Korean fonts

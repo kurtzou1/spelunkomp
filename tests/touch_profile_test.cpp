@@ -101,6 +101,22 @@ int main() {
         pad.Layout(1000, 500, {300, 0, 400, 500});
         assert(pad.Read(false) == 0);
     }
+    // A game of one button (Nostradamus): the shot's, and no BOMB under it
+    {
+        TouchControls pad("Shot");
+        pad.SetShip({[](float &x, float &y) { x = y = 100; return true; },
+                     [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [] { return true; }});
+        pad.AutoShot(true);
+        pad.Follow(true);
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        // (a finger on the picture, then one where BOMB would be: nothing but the shot)
+        for (const auto &[x, y] : {std::pair{500.0f, 250.0f}, std::pair{72.0f, 418.0f}}) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, x, y);
+            pad.Scripted(SDL_EVENT_FINGER_UP, x, y);
+            for (int i = 0; i < 4; ++i) assert((pad.Read(false) & ~kRapidBit) == 0);
+            assert(pad.Read(false) == kRapidBit);
+        }
+    }
     // A boss's end and a stage's tally: the ship there and the shot held, but its shots not out for a second (the game
     // does not let it fire): the top button the shot, held while touched, to hurry the tally on; FOCUS again once they
     // are out, from the shot
@@ -581,7 +597,7 @@ int main() {
         for (int i = 0; i < 20; ++i) assert(pad->Read(false) == kRapidBit);
     }
     // Fingers only: nothing on show in play and nothing fired without a finger; the first steers and fires; a second on the
-    // picture is BOMB once, away from it FOCUS, until the next tap, or while it is held
+    // picture is BOMB, away from it FOCUS, until the next tap, or while it is held
     {
         TouchControls pad("Shot|Bomb|Full auto");
         bool playing = false, out = true;
@@ -606,12 +622,15 @@ int main() {
         assert(pad.TopLabel() == "FOCUS");
         down(300, 1000, 1);
         assert(frames(3) == full);
-        // BOMB: pressed once, however long the finger stays, and wherever it goes
+        // BOMB: a tap lasts a few frames, and a finger that stays holds it, as the button (a charged barrier), wherever it goes
         down(200, 300, 2);
+        up(200, 300, 2);
         for (int i = 0; i < 4; ++i) assert(pad.Read(false) == (full | bomb));
         assert(frames(30) == full);
+        down(200, 300, 2);
+        assert(frames(30) == (full | bomb));
         pad.Scripted(SDL_EVENT_FINGER_MOTION, 210, 1000, 2);
-        assert(frames(3) == full);
+        assert(frames(3) == (full | bomb));
         up(210, 1000, 2);
         assert(frames(3) == full);
         // FOCUS: a tap, and another back
@@ -666,5 +685,135 @@ int main() {
         playing = false;
         frames(12);
         assert(at(20, 860) == 0);
+    }
+    // A ship the game holds itself for a while as its bomb goes off: still in play, unless the game says otherwise
+    {
+        TouchControls pad("Shot|Bomb");
+        bool playing = true, there = true;
+        pad.SetShip({[&](float &x, float &y) { x = y = 100; return there; },
+                     [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [&] { return playing; }});
+        pad.AutoShot(true);
+        pad.FingersOnly(true);
+        pad.Follow(true);
+        pad.Layout(540, 1200, {0, 100, 540, 720});
+        const auto frames = [&](int n) { unsigned bits = 0; for (int i = 0; i < n; ++i) bits = pad.Read(false); return bits; };
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, 300, 400, 1);
+        assert(frames(10) == kRapidBit);
+        const auto bombed = [&](bool still) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, 200, 300, 2);
+            pad.Scripted(SDL_EVENT_FINGER_UP, 200, 300, 2);
+            frames(6);
+            there = false;
+            playing = still;
+        };
+        bombed(true);
+        assert(frames(97) == kRapidBit && pad.TopLabel() == "FOCUS");
+        there = true;
+        frames(200);
+        there = false; // (with no bomb: gone after a few frames)
+        frames(12);
+        assert(pad.TopLabel() == "SHOT");
+        there = true;
+        frames(10);
+        bombed(false);
+        frames(12);
+        assert(pad.TopLabel() == "SHOT");
+    }
+    // ... in the other games: what a second finger presses away from the picture and on it, and the one button left on show
+    {
+        const unsigned second = 1u << (kFirstButton + 1), third = 1u << (kFirstButton + 2);
+        struct Play {
+            std::unique_ptr<TouchControls> pad;
+            void Down(float x, float y) { pad->Scripted(SDL_EVENT_FINGER_DOWN, x, y, 2); }
+            void Up(float x, float y) { pad->Scripted(SDL_EVENT_FINGER_UP, x, y, 2); }
+            unsigned Frames(int n) { unsigned bits = 0; for (int i = 0; i < n; ++i) bits = pad->Read(false); return bits; }
+            // (the bits of a finger's 30th frame down there, then of the 30th after)
+            std::pair<unsigned, unsigned> Hold(float x, float y) {
+                Down(x, y);
+                const unsigned held = Frames(30);
+                Up(x, y);
+                return {held, Frames(30)};
+            }
+            uint32_t Room() {
+                std::vector<uint32_t> pixels;
+                int width = 0, height = 0;
+                pad->Stale();
+                pad->TakePicture(pixels, width, height);
+                return pixels[static_cast<size_t>(860 / 2) * width + 20 / 2];
+            }
+        };
+        const auto play = [](const char *buttons, const char *hides, const char *top, const char *both, const char *bombs, const char *fires,
+                             const char *zones = "yes") {
+            Play p{std::make_unique<TouchControls>(buttons, hides, top, both, bombs, "", fires, zones)};
+            p.pad->SetShip({[](float &x, float &y) { x = y = 100; return true; },
+                            [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [] { return true; }});
+            p.pad->AutoShot(true);
+            p.pad->FingersOnly(true);
+            p.pad->Follow(true);
+            p.pad->Layout(540, 1200, {0, 100, 540, 720});
+            p.pad->Scripted(SDL_EVENT_FINGER_DOWN, 300, 400, 1);
+            p.Frames(10);
+            return p;
+        };
+        const auto is = [](std::pair<unsigned, unsigned> got, unsigned held, unsigned after) { return got.first == held && got.second == after; };
+        constexpr float kX = 200, kOn = 300, kOff = 950;
+        // Raiden: BOMB away from the picture, nothing on it; the room lit while it is pressed
+        Play p = play("Shot|Bomb", "", "None", "", "", "");
+        assert(is(p.Hold(kX, kOff), kRapidBit | bomb, kRapidBit) && is(p.Hold(kX, kOn), kRapidBit, kRapidBit));
+        const uint32_t named = p.Room();
+        p.Down(kX, kOff);
+        assert(p.Room() >> 24 > named >> 24);
+        p.Up(kX, kOff);
+        assert(p.Room() == named);
+        // the Strikers: CHARGE, the shot held alone, from a tap for as long as it takes, and as long as the finger stays
+        p = play("Shot|Bomb", "", "Hold Charge 60", "", "", "");
+        assert(is(p.Hold(kX, kOn), kRapidBit | bomb, kRapidBit));
+        p.Down(kX, kOff);
+        p.Up(kX, kOff);
+        assert(p.Frames(58) == shot && p.Frames(10) == kRapidBit);
+        p.Down(kX, kOff);
+        assert(p.Frames(90) == shot);
+        p.Up(kX, kOff);
+        assert(p.Frames(3) == kRapidBit);
+        // Gunbird 2: the game's own CHARGE button; Battle Garegga: FORM, its one other
+        p = play("Shot|Bomb|Charge", "", "Charge", "", "", "");
+        assert(is(p.Hold(kX, kOff), kRapidBit | third, kRapidBit) && is(p.Hold(kX, kOn), kRapidBit | bomb, kRapidBit));
+        p = play("Shot|Bomb|Formation", "", "None", "", "", "");
+        assert(is(p.Hold(kX, kOff), kRapidBit | third, kRapidBit) && is(p.Hold(kX, kOn), kRapidBit | bomb, kRapidBit));
+        // Muchi Muchi Pork!: LARD from a tap until the next, or while held, the room in FOCUS's colour
+        p = play("Shot|Lard attack|Bomb", "", "Switch Lard attack", "", "", "Held");
+        const uint32_t shots = p.Room();
+        p.Down(kX, kOff);
+        p.Up(kX, kOff);
+        assert(p.Frames(60) == second && p.Room() != shots);
+        p.Down(kX, kOff);
+        p.Up(kX, kOff);
+        assert(p.Frames(3) == shot && p.Room() == shots);
+        assert(is(p.Hold(kX, kOff), second, shot) && is(p.Hold(kX, kOn), shot | third, shot));
+        // Suicide Club: ROSE on the picture, the shot let go from a tap for as long as it takes
+        p = play("Slow|Button B|Shot|Button 4", "Button B|Button 4", "Focus Slow", "", "Rest Rose 185", "Held Shot");
+        p.Down(kX, kOn);
+        p.Up(kX, kOn);
+        assert(p.Frames(180) == 0 && p.Frames(10) == third);
+        // Batrider: AURA, BOMB, and the one more on show where Auto shot has BOMB, as large
+        p = play("Shot|Bomb|Special", "", "Rest Aura 200", "", "", "");
+        assert(is(p.Hold(kX, kOff), 0, 0) && p.Frames(200) == kRapidBit && is(p.Hold(kX, kOn), kRapidBit | bomb, kRapidBit));
+        const float x = 60;
+        const auto button = [&] {
+            float ty = 830;
+            while (ty < 1140 && !(p.pad->OnButton(x, ty) && p.pad->OnButton(x, ty + 40))) {
+                ty += 4;
+            }
+            assert(ty < 1140);
+            return ty + 20;
+        };
+        const float y = button();
+        assert(is(p.Hold(x, y), kRapidBit | third, kRapidBit));
+        // Pink Sweets says where each goes: ROSE away from the picture, SPEED, the shot and Formation, on it, and FORM on show
+        p = play("Shot|Formation|Button 3|Button 4", "Button 3|Button 4", "Alone Formation", "Speed", "Rest Rose 185", "", "Rose|Speed|Form");
+        assert(button() == y && is(p.Hold(x, y), second, kRapidBit) && is(p.Hold(kX, kOn), shot | second, kRapidBit));
+        p.Down(kX, kOff);
+        p.Up(kX, kOff);
+        assert(p.Frames(180) == 0 && p.Frames(10) == kRapidBit);
     }
 }

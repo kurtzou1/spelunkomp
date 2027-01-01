@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 //
-// RAPID and FOCUS in large letters (touch_words.h).
+// A word in large letters (touch_words.h).
 #include "touch_words.h"
 
 #include <algorithm>

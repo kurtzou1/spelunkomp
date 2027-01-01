@@ -9,6 +9,8 @@
 #   ahead     run-ahead 2 (its kept frames not used while recording)
 #   seek      plain's, played with right (10 s on), left (10 s back) twice and right again: back through rewind's
 #             moments and from its start
+#   watch     plain's, watched: stopped, a frame back and on, to its start, the next stage, faster and slower; each place come
+#             to again must be in the state it was in before
 #   power-on  recorded from the game's first frame (the board as it is made: a small file)
 #   late      plain's, played from frame 2000 of its run (the player's score table made by then: the replay's own given)
 #   slowdown  recorded with Slowdown as the board off, played from a run with it on (the replay's timing from its first frame)
@@ -71,6 +73,13 @@ for g in $GAMES; do
     played plain seek 10 --press 60:2:0x08 --press 700:2:0x04 --press 800:2:0x04 --press 900:2:0x08 &
     wait
     played plain late 2000
+    played plain watch 10 --replay-keys 60:..plllrrrp.r.pllrrbrrp.ud.l.r &
+    wait
+    places=$(awk '/^replay keys:/ { if (h[$6] && h[$6] != $8) bad++; if (h[$6] == $8) same++; h[$6] = $8 } END { print same + 0, bad + 0 }' $out/watch.log)
+    case $places in
+    0\ * | *\ [1-9]*) echo "$g: watch: FAIL: places come to again the same, not the same: $places ($out/watch.log)"; fail=1 ;;
+    *) echo "$g: watch: places come to again, all the same: ${places% *}" ;;
+    esac
     TOUCH="--window-size 540x1200 --touch-direct $FINGER"
     check touch $SET --features -rewind $TOUCH &
     check touch-rewind $SET --features rewind --press $((SET + LENGTH / 2)):60:0x400 $TOUCH &
