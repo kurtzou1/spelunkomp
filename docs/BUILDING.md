@@ -42,6 +42,10 @@ GAME=rdft tools/translatei386.sh path/to                                # a game
 make GAME=mushisam
 ```
 
+Every game at once: `tools/translate_all.sh path/to/roms` runs those commands for each game in the folder that has no
+translation yet, or one of an older kind. It takes hours. A game that fails doesn't stop the others, and running it again
+goes on with what is left. In a new clone, copy the old one's `work/` first: what it holds is not made again.
+
 `tools/explore.sh` finds code a CV1000 game runs that the first translation missed. The checks that prove a
 translation (CONTRIBUTING.md) take the same set.
 

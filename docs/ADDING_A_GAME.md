@@ -173,7 +173,7 @@ games and features follow. The pieces, as the existing boards have them (each bo
 - The launcher: `launcher/src/description.cpp`'s `kBoards` (the Games page's label for it) and
   `recomp-common/launcher/catalog/vocab.toml`'s `[board]`, which belongs to recomp-common (below).
 - `tools/affected_games.sh`: which files touch the board's games, so CI builds only those.
-- `tools/check_gen.sh`: if it has no translated code, a line skipping it; otherwise the translator's command for it.
+- `tools/check_gen.sh`: if it has no translated code, a line skipping it; otherwise the translator's command for it (`tools/translate_all.sh` runs the same one).
 - The board's document `docs/<BOARD>.md` and a row in the README's table.
 
 `recomp-common/` is a copy and is never changed here: a new `[board]` word goes to the recomp-common repository

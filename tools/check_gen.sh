@@ -8,15 +8,47 @@
 # make and CMake builds do not ask.
 #   tools/check_gen.sh [GAME...]          fails, naming each game that has none and the command that makes it
 #   tools/check_gen.sh --missing [GAME...] only prints the ids of those games, and does not fail
+#   tools/check_gen.sh --command GAME      only prints the command that makes the game's, whether it has it or not
+#   (tools/translate_all.sh runs them all)
 # (every game in games/ unless named; WORK=folder: where the translations are, work by default; ROMS=folder: the ROM
 # sets' folder the commands name; OVERRIDE: how the caller is told to build without, INTERPRETED=1 unless it says)
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 missing_only=0
+command_only=0
 if [ "${1:-}" = "--missing" ]; then missing_only=1; shift; fi
+if [ "${1:-}" = "--command" ]; then command_only=1; shift; fi
 GAMES=${*:-$(cd "$ROOT/games" && for cfg in */game.cfg; do printf '%s ' "${cfg%/game.cfg}"; done)}
 WORK=${WORK:-$ROOT/work}
-ROMS=${ROMS:-path/to}
+ROMS=${ROMS:-path/to/roms}
+# (the command that makes a game's translated code, from the ROM sets' folder: the runners find the set in it, .zip,
+# .7z or a folder, and its parent's)
+command_for() {
+    cfg="$ROOT/games/$1/game.cfg"
+    hw=$(sed -n 's/^hardware = //p' "$cfg" | head -1)
+    case "$hw" in
+        cave68k|pgm|toaplan2|psikyo|taitof2|seta|linda)
+            cmd="GAME=$1 tools/translate68k.sh $ROMS"
+            # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
+            if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
+                cmd="$cmd && GAME=$1 tools/translatez80.sh $ROMS"
+            fi
+            if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$cfg"; then
+                cmd="$cmd && GAME=$1 tools/translatev25.sh $ROMS"
+            fi
+            ! grep -q "^arm_internal *=" "$cfg" || cmd="$cmd && GAME=$1 tools/translatearm.sh $ROMS"
+            ;;
+        seibuv30|seibucop) cmd="GAME=$1 tools/translatev30.sh $ROMS" ;;
+        ssv) cmd="GAME=$1 tools/translatev60.sh $ROMS" ;;
+        seibuspi) cmd="GAME=$1 tools/translatei386.sh $ROMS" ;;
+        *) cmd="GAME=$1 STATIC=4 FOUND=1 tools/translate.sh $ROMS" ;;
+    esac
+    echo "$cmd"
+}
+if [ "$command_only" = 1 ]; then
+    command_for "${1:?usage: tools/check_gen.sh --command GAME}"
+    exit 0
+fi
 missing=""
 for game in $GAMES; do
     # (a Z80's code made before 2026-12-28 could be entered at fewer places: up to 8% of it was interpreted. To be made again)
@@ -71,29 +103,9 @@ fi
 echo "error: no translated code (work/<id>/gen), or code of an older kind, for$missing" >&2
 echo "Their programs would run on the interpreters, far slower. Translate each from its ROM set first (docs/BUILDING.md):" >&2
 for game in $missing; do
-    cfg="$ROOT/games/$game/game.cfg"
-    set=$(sed -n 's/^rom_set = //p' "$cfg" | head -1)
-    hw=$(sed -n 's/^hardware = //p' "$cfg" | head -1)
-    zip="$ROMS/${set:-$game}.zip"
-    case "$hw" in
-        cave68k|pgm|toaplan2|psikyo|taitof2|seta|linda)
-            cmd="GAME=$game tools/translate68k.sh $zip"
-            # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
-            if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
-                cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
-            fi
-            if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$cfg"; then
-                cmd="$cmd && GAME=$game tools/translatev25.sh $ROMS"
-            fi
-            ! grep -q "^arm_internal *=" "$cfg" || cmd="$cmd && GAME=$game tools/translatearm.sh $ROMS"
-            ;;
-        seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
-        ssv) cmd="GAME=$game tools/translatev60.sh $ROMS" ;;
-        seibuspi) cmd="GAME=$game tools/translatei386.sh $ROMS" ;;
-        *) cmd="GAME=$game STATIC=4 FOUND=1 tools/translate.sh $zip" ;;
-    esac
-    echo "  $game: $cmd" >&2
+    echo "  $game: $(command_for "$game")" >&2
 done
+echo "All of them, one after another: tools/translate_all.sh $ROMS" >&2
 if [ -n "${OVERRIDE:-}" ]; then
     echo "$OVERRIDE builds without." >&2
 else

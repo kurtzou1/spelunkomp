@@ -80,6 +80,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Daioh has Auto shot and Fingers only** (Android, Touch profile): the weapon chosen, ion shot, laser or missile, fires by itself, and
   the top button, or a second finger beside the picture, goes to the next. Bomb is that weapon's own.
 - **Nostradamus closed as soon as it began with Auto shot** (Android): it has one button, and the profile looked for a second.
+- **Building from source: `tools/translate_all.sh ROMS`** translates every game that still needs it, from one folder of ROM sets
+  (.zip or .7z). One that fails doesn't stop the others, and running it again goes on with what is left.
 
 ## 0.16.1-beta.1
 
