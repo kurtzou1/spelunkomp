@@ -17,11 +17,9 @@ namespace {
     const std::vector<recomp::FeatureInfo> &ToolkitFeatures() {
         static const std::vector<recomp::FeatureInfo> features = [] {
         std::vector<recomp::FeatureInfo> all = {
-            {"screen", "Display", "Screen",
-             "These games were made for a monitor on its side. Stood up: the picture turned to stand upright on an ordinary "
-             "screen. As the cabinet: the picture as the board sends it, for a screen you have turned on its side (its top to "
-             "the left, or to the right).",
-             0, {"Stood up", "As the cabinet (top to the left)", "As the cabinet (top to the right)"}},
+            {"screen", "Display", "Rotate screen",
+             "Turns the game and its menu, for a screen on its side. With CRT output on, the game is always on its side.",
+             0, {"Upright", "Turned right", "Turned left"}},
             // (the menu, the tools' notes and the readouts turned with the picture for a monitor on its side:
             // recomp-common/menu_turn.h; port/main.cpp's menuTurnNow, port/hud.h)
             {"menu_orientation", "Display", recomp::turn::kTitle, recomp::turn::kDescription, 0, recomp::turn::Choices()},

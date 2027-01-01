@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Rotate screen** in the in-game menu (Display): turn a vertical game right or left while you play, its menu with it. It was
+  Screen, in the launcher alone. Cyvern, Hotdog Storm, Mazinger Z and Sengeki Striker now turn the same way as the other games.
 - **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
   ROM set plays them all, and a set of the Japanese B version, or the European, Korean or Chinese one, now works by itself.
 - **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs

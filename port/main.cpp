@@ -176,7 +176,7 @@ constexpr const char *kInLauncher[] = {
     "crt_output", "crt_display",                                                         // the arcade monitor's mode
     "online_ping", "online_delay", "online_hide_names",                                  // how a match shows
     "online_side",                                                                       // set before hosting or joining
-    "screen", "menu_orientation",                                                        // how the monitor stands
+    "menu_orientation",                                                                  // how the monitor stands
     "boot", "keep_awake",                                                                // how the game starts and runs
     "scene_clip_length",                                                                 // export sizes
     "display_borderless",                                                                // how full screen is made
@@ -187,7 +187,7 @@ constexpr const char *kInLauncher[] = {
 // Lighter in a busy scene (the user, 2026-12-09). Online it is the host's, and fixed for the match
 // (fixedForMatch). And the scanline direction, beside the shader it turns (the user, 2026-12-16: "that option should
 // be in the in game menu"); read as each frame is shown, so a change shows at once
-constexpr const char *kInBoth[] = {"shader", "scanline_direction", "slowdown"};
+constexpr const char *kInBoth[] = {"screen", "shader", "scanline_direction", "slowdown"};
 bool InGameMenu(const recomp::FeatureInfo &feature) {
     const std::string name = feature.name, category = feature.category;
     if (category == recomp::layout::kBoard || category == "Arcade monitor") {
@@ -200,7 +200,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "overlay_font", "fps_counter", "input_lag", // Display
+        "shader", "screen", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "overlay_font", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -1484,13 +1484,15 @@ int main(int argc, char **argv) {
     std::string shaderOwn = ownShader; // (the name the preset was found by)
     // The picture as the window is to show it: the Screen feature's turn. With an arcade monitor's resolution chosen,
     // never stood up: the picture as the board sends it, its lines the monitor's, for a monitor on its side as the
-    // cabinet's was (As the cabinet, top to the right: the half turn, for one turned the other way)
+    // cabinet's was (or turned the way chosen, for one on its other side)
     auto turnNow = [&]() {
         const int screen = features[FeatureIndex(ToolkitFeature::Screen)];
-        if (arcadeChoices().mode != recomp::sdl::ArcadeMode::Off) {
-            return screen == 2 ? 180 : 0;
+        const bool vertical = rotate % 180 != 0;
+        if (vertical && screen) {
+            // (turned right or left of upright, whichever way round the board has it)
+            return recomp::turn::Normal(rotate + (screen == 1 ? 90 : 270));
         }
-        return screen == 1 ? 0 : screen == 2 ? 180 : rotate;
+        return arcadeChoices().mode != recomp::sdl::ArcadeMode::Off ? 0 : rotate;
     };
     // The Menu orientation feature's turn of the menu and the tools' writing on the window, in degrees clockwise
     // (recomp-common/menu_turn.h): Auto, as the game's picture stands, so with the picture shown as the board sends it
@@ -2898,7 +2900,8 @@ int main(int argc, char **argv) {
     const std::vector<size_t> rowFeature = [&] {
         std::vector<size_t> kept;
         for (size_t i = 0; i < AllFeatures().size(); i++) {
-            if (InGameMenu(AllFeatures()[i])) {
+            // (Rotate screen: a vertical game's alone)
+            if (InGameMenu(AllFeatures()[i]) && (rotate % 180 != 0 || AllFeatures()[i].name != std::string("screen"))) {
                 kept.push_back(i);
             }
         }
@@ -3483,7 +3486,24 @@ int main(int argc, char **argv) {
             recomp::turn::TurnPixels(frozen.data(), frozenW, frozenH, 360 - menuTurn, menuUnder.data());
         }
     };
+    // (the picture under the menu, as the window shows it now: frozenTurn, the turn it was made with)
+    int frozenTurn = 0;
+    auto freezeMenu = [&]() {
+        canvasSize(frozenW, frozenH); // (the picture's shape as shown, three times the board's size: room for the text)
+        if (onArcade()) {
+            // (on an arcade monitor, on the board's own pixels and lines, which a super resolution stretches across as it
+            // does the game's: the compact menu's letters as the monitor shows the game's, not shrunk to a third)
+            frozenW = Hw::kWidth;
+            frozenH = Hw::kHeight;
+        }
+        frozenTurn = turnNow();
+        TurnTo(picture.data(), frozenTurn, frozenW, frozenH, frozen);
+    };
     auto drawMenu = [&]() {
+        if (turnNow() != frozenTurn) {
+            freezeMenu(); // (Rotate screen changed in the menu)
+            standMenu();
+        }
         if (menuTurnNow() != menuTurn) {
             standMenu(); // (the Menu orientation changed in the menu: turned at once)
         }
@@ -3499,15 +3519,8 @@ int main(int argc, char **argv) {
     };
     auto openMenu = [&]() {
         readScreen(picture.data());
-        canvasSize(frozenW, frozenH); // (the picture's shape as shown, three times the board's size: room for the text)
-        if (onArcade()) {
-            // (on an arcade monitor, on the board's own pixels and lines, which a super resolution stretches across as it
-            // does the game's: the compact menu's letters as the monitor shows the game's, not shrunk to a third)
-            frozenW = Hw::kWidth;
-            frozenH = Hw::kHeight;
-        }
         menu.SetCompact(compactMenu());
-        TurnTo(picture.data(), turnNow(), frozenW, frozenH, frozen);
+        freezeMenu();
         standMenu();
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
