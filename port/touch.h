@@ -51,7 +51,8 @@ public:
     //   and as long as the button is (the Strikers' Charge); "Rest NAME FRAMES", the shot let go that long, and as long
     //   as the button is, then fired again (Batrider's Aura); "Switch NAME", the second button fired by turns in place
     //   of the shot until it is pressed again (Sol Divide's Sword), or held where the shot is (Muchi Muchi Pork!'s Lard
-    //   attack, a form taken until the shot is pressed); "Focus NAME", FOCUS as ever, holding that button
+    //   attack, a form taken until the shot is pressed), or "Switch NAME|NAME", the buttons after the shot one after the other,
+    //   then the shot again (Daioh's three weapons); "Focus NAME", FOCUS as ever, holding that button
     //   instead of the shot (ESP Ra.De.'s Laser), or, with another one fired, as well; "Lock", "Unlock", FOCUS's place
     //   LOCK and UNLOCK, held from the start (Deathsmiles' lock shot) or not (Ibara's options, still at an angle while
     //   it is); "None", no button there in play, where the shot held does nothing (Hotdog Storm).
@@ -201,7 +202,7 @@ private:
         int reads;   // frames it has been read in
         float x, y;  // where it went down, and where it is now
         float nowX, nowY;
-        bool chosen = false; // (kChoosing: what it chose as it went down)
+        int chosen = 0; // (kChoosing: what it chose as it went down)
     };
     // (a stray finger: one put down away from the buttons while another holds the stick or is followed, as a thumb
     // that missed its button does. It does nothing, and the other keeps steering; slid onto a button, it presses it)
@@ -218,9 +219,15 @@ private:
     std::vector<std::string> m_zones;
     int Zone(float x, float y) const; // (the control a second finger presses there)
     const Control &Placed(size_t control) const; // (where a control is now)
-    bool &Chosen() { // (what the top button chooses: FOCUS, or the second button in the shot's place)
+    // (what the top button chooses: FOCUS or not, or which of the game's buttons is fired in the shot's place)
+    int Chosen() const {
         return m_top == Top::kSwitch ? m_switched : m_focused;
     }
+    int Choices() const {
+        return m_top == Top::kSwitch ? m_switches : 2;
+    }
+    void Choose(int which);
+    std::string Choice(int which) const; // (its name)
     TouchWord m_word;           // (the room's word as last drawn, and which, how tall)
     std::string m_wordSaid;
     float m_wordTall = 0;
@@ -233,8 +240,8 @@ private:
     uint32_t m_fullAuto = 0, m_autoShotHidden = 0;
     // (Auto shot's top button in play, game.cfg's touch_auto_shot_top: FOCUS/RAPID; one of the game's buttons, the shot
     // let go meanwhile with m_topAlone; the shot held alone, or let go, for m_holdFrames from a tap (m_holdLeft,
-    // m_restLeft still to go); which of the shot and the game's second button is fired by turns (m_switched: the
-    // second); or none)
+    // m_restLeft still to go); which of the shot and the game's buttons after it is fired (m_switched, of m_switches of
+    // them); or none)
     enum class Top { kFocus, kButton, kHold, kRest, kSwitch, kNone };
     Top m_top = Top::kFocus;
     int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0, m_restLeft = 0;
@@ -249,7 +256,8 @@ private:
     int m_shotButton = 0;
     uint32_t m_turns = 0;
     std::string m_topName;
-    bool m_switched = false, m_holdingSeen = false; // (m_holdingSeen: Ship::holding, since it was switched)
+    int m_switched = 0, m_switches = 0;
+    bool m_holdingSeen = false; // (Ship::holding, since it was switched)
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;

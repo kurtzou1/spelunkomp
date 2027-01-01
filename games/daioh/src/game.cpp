@@ -164,6 +164,21 @@ namespace {
         PutPlace(board, kShip1 + kAcrossOffset, g_put[1] - Signed(board, kShip1 + kAcrossSpeed) * 256);
         return false; // (the game's own step goes on, and takes it there)
     }
+    // With the board's jumper for the Japanese panel (one shot, of the kind last taken up, and one bomb: the game's first two
+    // buttons) the touch controls' three shots are the one, and their bomb the bomb (Game::touchButtons, Game::touchLabel)
+    bool OneShot(const Board &board) {
+        return !(board.dips[1] & 1);
+    }
+    uint32_t TouchButtons(const Board &board, uint32_t bits) {
+        constexpr uint32_t kShots = kInButton1 | kInButton2 | kInButton3;
+        if (!OneShot(board)) {
+            return bits;
+        }
+        return (bits & ~(kShots | kInButton4)) | (bits & kShots ? kInButton1 : 0u) | (bits & kInButton4 ? kInButton2 : 0u);
+    }
+    const char *TouchLabel(const Board &board, int button) {
+        return OneShot(board) && button < 3 ? "SHOT" : nullptr;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -211,6 +226,8 @@ const Game &ThisGame() {
             ar.Pod(g_put);
         };
         g.shipAt = ShipAt;
+        g.touchButtons = TouchButtons;
+        g.touchLabel = TouchLabel;
         g.playing = [](Board &board) { return Playing(board); };
         g.score = [](const Board &board) {
             return Playing(board) ? static_cast<long long>(Word(board, kScore1)) << 16 | Word(board, kScore1 + 2) : -1LL;

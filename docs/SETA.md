@@ -69,7 +69,9 @@ game's page, Board).
 `daioh`. Six buttons on its panel: a shot and a bomb of each of three kinds. The toolkit's games have four: the shots are
 the first three, and the fourth is the bomb of the shot last held (hold a shot and press it for both together, as the
 panel's pairs do). The jumper for the Japanese panel, one shot and one bomb with the kinds taken up as items, is the
-setting **Buttons** on the Board page.
+setting **Buttons** on the Board page. The phone's Auto shot holds one of the three, its top button going to the next
+(`touch_auto_shot_top = Switch Laser|Missile`), and Fingers only the same from a touch beside the picture; with the
+Japanese panel its shots and its bomb are the panel's two (`Game::touchButtons`).
 
 - **Start at stage** (fourteen: seven, and the same again, harder): the word 0x10754A, put there at a game's start
   (0x00ADFA).

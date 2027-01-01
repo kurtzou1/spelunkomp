@@ -270,9 +270,11 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
         m_top = Top::kButton;
         m_topButton = named(rest);
         m_topAlone = true;
-    } else if (first == "SWITCH" && named(rest) == 1) {
+    } else if (first == "SWITCH" && named(rest.substr(0, rest.find('|'))) == 1) {
+        // (the buttons after the shot, as many as are named)
         m_top = Top::kSwitch;
         m_topButton = 1;
+        m_switches = 2 + static_cast<int>(std::count(rest.begin(), rest.end(), '|'));
     } else if (first == "FOCUS" && named(rest) >= 0) {
         m_focusButton = named(rest); // (FOCUS as ever, holding it: ESP Ra.De.'s laser, its own button)
     } else if (top == "LOCK" || top == "UNLOCK") {
@@ -316,7 +318,8 @@ void TouchControls::Allow(bool allowed) {
         return;
     }
     m_allowed = allowed;
-    m_playing = m_switched = m_quiet = false;
+    m_playing = m_quiet = false;
+    m_switched = 0;
     m_focused = m_focusFirst;
     m_playingFor = 0;
     m_fingers.clear();
@@ -328,7 +331,8 @@ void TouchControls::Allow(bool allowed) {
 void TouchControls::AutoShot(bool on) {
     if (m_autoShot != on) {
         m_autoShot = on;
-        m_playing = m_switched = m_quiet = false;
+        m_playing = m_quiet = false;
+        m_switched = 0;
         m_focused = m_focusFirst;
         m_playingFor = 0;
         m_fingers.clear();
@@ -434,10 +438,27 @@ std::string TouchControls::AutoTop() const {
     case Top::kButton: return m_names[static_cast<size_t>(m_topButton)];
     case Top::kHold:
     case Top::kRest: return m_topName;
-    case Top::kSwitch: return m_names[m_switched ? 0 : static_cast<size_t>(m_topButton)];
+    case Top::kSwitch: return Choice((m_switched + 1) % m_switches);
     case Top::kNone: return "";
     default: return m_focusLocks ? (m_focused ? "UNLOCK" : "LOCK") : m_focused ? "RAPID" : "FOCUS";
     }
+}
+
+void TouchControls::Choose(int which) {
+    if (m_top == Top::kSwitch) {
+        m_switched = which;
+    } else {
+        m_focused = which != 0;
+    }
+    m_holdingSeen = false;
+}
+
+std::string TouchControls::Choice(int which) const {
+    if (m_top != Top::kSwitch) {
+        return which == 0 ? "RAPID" : m_focusLocks ? "LOCK" : "FOCUS";
+    }
+    const auto now = m_relabel.find(which);
+    return now != m_relabel.end() ? now->second : m_names[static_cast<size_t>(which)];
 }
 
 bool TouchControls::TopChooses() const {
@@ -470,7 +491,8 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     }
     m_relayout = false;
     if (m_autoShot && (width > height) != (m_width > m_height)) {
-        m_switched = m_playing = m_tied = m_quiet = false;
+        m_playing = m_tied = m_quiet = false;
+        m_switched = 0;
         m_focused = m_focusFirst;
         m_playingFor = 0;
         m_fingers.clear();
@@ -502,7 +524,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             for (int i = 1; i < count; i++) {
                 if ((i != m_bomb || !m_bombRest.empty()) && i != m_focusButton && i != m_shotButton && (1u << (kFirstButton + i)) != m_fullAuto &&
                     !((1u << (kFirstButton + i)) & m_autoShotHidden) && !(i == 1 && !m_turnName.empty()) &&
-                    !(m_top != Top::kFocus && m_top != Top::kHold && i == m_topButton)) {
+                    !(m_top != Top::kFocus && m_top != Top::kHold && i == m_topButton) && !(m_top == Top::kSwitch && i < m_switches)) {
                     rest.push_back({0, 0, button, 1u << (kFirstButton + i), label(i)});
                 }
             }
@@ -673,7 +695,8 @@ bool TouchControls::Event(const SDL_Event &event) {
         // (a gamepad or the keys are being played with; not the system's Back, which a phone has too)
         if (m_shown && !(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK)) {
             m_shown = false;
-            m_playing = m_switched = m_quiet = false;
+            m_playing = m_quiet = false;
+            m_switched = 0;
             m_focused = m_focusFirst;
             m_playingFor = 0;
             m_fingers.clear();
@@ -703,9 +726,9 @@ bool TouchControls::Event(const SDL_Event &event) {
             if (it->second.control == kStray) {
                 // (nothing held)
             } else if (it->second.control == kChoosing) {
-                if (it->second.reads >= kHeldChoice && Chosen() == it->second.chosen) {
-                    Chosen() = !it->second.chosen;
-                    m_holdingSeen = false;
+                // (let go with the finger, where there are two: with more each touch is the next)
+                if (it->second.reads >= kHeldChoice && Choices() == 2 && Chosen() == it->second.chosen) {
+                    Choose(1 - it->second.chosen);
                 }
             } else if (it->second.control == kFollowing) {
                 m_tied = false;
@@ -769,8 +792,7 @@ bool TouchControls::Event(const SDL_Event &event) {
             m_menuPressed = true;
         }
         if (TopChooses() && hit == 0) {
-            Chosen() = !Chosen();
-            m_holdingSeen = false;
+            Choose((Chosen() + 1) % Choices());
             if (second) {
                 m_fingers.emplace(finger, Finger{kChoosing, 0, x, y, x, y, Chosen()});
             }
@@ -880,7 +902,7 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
     if (m_switched && m_playing && m_ship.holding) {
         const bool holding = m_ship.holding();
         if (m_holdingSeen && !holding) {
-            m_switched = false;
+            m_switched = 0;
             Changed();
         }
         m_holdingSeen = holding;
@@ -1120,10 +1142,8 @@ uint32_t TouchControls::Read(bool menuOpen) {
         // switched, the second button's: Sol Divide's sword; or the shot held, where the game's own is faster than
         // presses, V-Five's, or another button, Raiden DX's own rapid shot; or another by turns, as Rapid shot comes,
         // Suicide Club's shot, its third)
-        const uint32_t turns = m_fullAuto   ? m_fullAuto
-                               : m_fireHeld ? fired
-                               : m_shotButton ? (m_turns++ % (kTurnOn + kTurnOff) < kTurnOn ? fired : 0u)
-                                              : rapid;
+        const auto byTurns = [this](uint32_t button) { return m_turns++ % (kTurnOn + kTurnOff) < kTurnOn ? button : 0u; };
+        const uint32_t turns = m_fullAuto ? m_fullAuto : m_fireHeld ? fired : m_shotButton ? byTurns(fired) : rapid;
         bits &= ~(shot | fired | m_fullAuto | (m_turnName.empty() ? 0u : second));
         if (casting) {
             bits = gap ? bits & ~second : bits | shot | second;
@@ -1132,7 +1152,8 @@ uint32_t TouchControls::Read(bool menuOpen) {
         } else if (resting || unfired) {
             // (nothing fired)
         } else if (m_top == Top::kSwitch && m_switched) {
-            bits = (bits & ~second) | (m_fireHeld ? second : kRapid2Bit);
+            const uint32_t other = 1u << (kFirstButton + m_switched);
+            bits |= m_fireHeld ? other : m_switched == 1 ? kRapid2Bit : byTurns(other);
         } else {
             // (FOCUS's button held in place of the shot, or, where the shot is not the first button, as well)
             bits |= m_focused ? facing | (m_shotButton && m_focusButton != m_shotButton ? turns : 0u) : turns;
@@ -1228,13 +1249,18 @@ void TouchControls::Draw() {
         // Coin and Start; or at both its sides, under it; over the button still on show
         const float w = static_cast<float>(m_width), h = static_cast<float>(m_height);
         const float right = m_picture.x + m_picture.w, foot = m_picture.y + m_picture.h;
-        const bool chooses = TopChooses(), chosen = chooses && Chosen();
-        const std::string shot = m_top == Top::kSwitch ? m_names[0] : "RAPID";
-        const std::string other = !chooses ? "" : m_top == Top::kSwitch ? m_names[static_cast<size_t>(m_topButton)] : m_focusLocks ? "LOCK" : "FOCUS";
-        const std::string word = chosen ? other : chooses ? shot : m_outside == 0 ? AutoTop() : m_controls[static_cast<size_t>(m_outside)].label;
-        const float widest = chooses ? std::max(TouchWordWidth(shot), TouchWordWidth(other)) : TouchWordWidth(word); // (the two as tall)
+        const bool chooses = TopChooses();
+        const std::string word = chooses ? Choice(Chosen()) : m_outside == 0 ? AutoTop() : m_controls[static_cast<size_t>(m_outside)].label;
+        float widest = TouchWordWidth(word); // (all it chooses from as tall)
+        int named = 0; // (the first of that name)
+        for (int i = Choices() - 1; chooses && i >= 0; i--) {
+            widest = std::max(widest, TouchWordWidth(Choice(i)));
+            named = Choice(i) == word ? i : named;
+        }
         const float lit = !chooses && down[static_cast<size_t>(m_outside)] ? kPressed : Followed() ? 1.0f : kUnfired;
-        const int r = chosen ? 60 : 255, g = chosen ? 130 : chooses ? 80 : 170, b = chosen ? 255 : chooses ? 60 : 40;
+        static const int kRooms[4][3] = {{255, 80, 60}, {60, 130, 255}, {70, 215, 110}, {255, 170, 40}}; // (what is pressed: the last)
+        const int *colour = kRooms[chooses ? std::min(named, 2) : 3];
+        const int r = colour[0], g = colour[1], b = colour[2];
         const auto room = [&](float x0, float y0, float x1, float y1) {
             p.Fill(x0 * by, y0 * by, x1 * by, y1 * by, r, g, b, kRoomAlpha * lit);
         };

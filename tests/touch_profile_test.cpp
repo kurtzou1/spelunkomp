@@ -587,6 +587,16 @@ int main() {
         form = false;
         pad->Read(false);
         assert(pad->Read(false) == shot && pad->TopLabel() == "LARD");
+        // One of three weapons held, the top button going from each to the next (Daioh), the others not on show
+        pad = with("Ion shot|Laser|Missile|Bomb", "Switch Laser|Missile", "Held");
+        for (const auto &[bits, next] : {std::pair(shot, "LASER"), std::pair(shot << 1, "MISSILE"), std::pair(shot << 2, "ION")}) {
+            assert(pad->TopLabel() == next);
+            for (int i = 0; i < 30; ++i) assert(pad->Read(false) == bits);
+            top(*pad);
+        }
+        assert(pad->Read(false) == shot && pad->TopLabel() == "LASER");
+        pad->Relabel(1, "SHOT"); // (as the game has it now: Game::touchLabel)
+        assert(pad->TopLabel() == "SHOT");
         // The shot held from a tap until the game has it charged, not for all the frames given
         pad = with("Shot|Bomb", "Hold Charge 100", "");
         top(*pad);
@@ -790,6 +800,12 @@ int main() {
         p.Up(kX, kOff);
         assert(p.Frames(3) == shot && p.Room() == shots);
         assert(is(p.Hold(kX, kOff), second, shot) && is(p.Hold(kX, kOn), shot | third, shot));
+        // Daioh: the next of its three weapons from each touch, however long, the room in each one's colour; and BOMB
+        p = play("Ion shot|Laser|Missile|Bomb", "", "Switch Laser|Missile", "", "", "Held");
+        const uint32_t ion = p.Room();
+        assert(is(p.Hold(kX, kOff), second, second) && is(p.Hold(kX, kOff), third, third) && p.Room() != ion);
+        assert(is(p.Hold(kX, kOn), third | third << 1, third));
+        assert(is(p.Hold(kX, kOff), shot, shot) && p.Room() == ion);
         // Suicide Club: ROSE on the picture, the shot let go from a tap for as long as it takes
         p = play("Slow|Button B|Shot|Button 4", "Button B|Button 4", "Focus Slow", "", "Rest Rose 185", "Held Shot");
         p.Down(kX, kOn);
