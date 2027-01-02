@@ -285,6 +285,12 @@ A static recompilation: the games' SH-3 and 68000 code (and their Z80 sound driv
 time and checked block by block against an interpreter, on models of the CV1000, Cave's 68000 board and IGS's PGM
 written for this project. See [docs/TOOLKIT.md](docs/TOOLKIT.md).
 
+## Related projects
+
+| Project | What |
+| --- | --- |
+| [MARE](https://github.com/tmcleroy/mare) | Native ports of Sega NAOMI, Atomiswave, ST-V and Model 2, Sony ZN, Taito G-Net and Namco System 11 and 12 arcade games, in one launcher |
+
 ## Licence and credits
 
 GPL-3.0-only ([LICENSE](LICENSE)). The boards' hardware was written with MAME's drivers as the reference (BSD-3-Clause),
