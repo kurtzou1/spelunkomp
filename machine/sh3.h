@@ -710,6 +710,7 @@ public:
     void SetNativeCall(uint32 address, NativeCall fn, void *context) {
         const uint32 phys = address & 0x1FFFFFFFu;
         m_quick.assign(kQuick, Quick{}); // (none kept at this page)
+        m_quickTranslation.assign(kQuick, nullptr);
         m_nativeCalls[phys] = {fn, context};
         if (m_nativePages.empty()) {
             m_nativePages.assign(kPages, 0);
@@ -850,8 +851,10 @@ private:
     };
     static constexpr uint32 kQuick = 4096;
     std::vector<Quick> m_quick = std::vector<Quick>(kQuick);
+    // (the translation each kept block came from: WaitAhead with the timing model off needs its wait)
+    std::vector<Translation *> m_quickTranslation = std::vector<Translation *>(kQuick);
     static_assert(kPages <= 0x10000);
-    void KeepQuick(Quick &quick, const Translation &t);
+    bool KeepQuick(Quick &quick, const Translation &t);
     void RunBlocks(uint64 stop);
 
     uint32 ReadSlow(uint32 a, unsigned size);

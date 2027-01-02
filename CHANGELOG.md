@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Less dispatch work with Slowdown off** (CV1000): the last block run from each address is remembered with the slowdown off
+  too, as it already was with it on. The games run the same, frame for frame.
 - **Rotate screen** in the in-game menu (Display): turn a vertical game right or left while you play, its menu with it. It was
   Screen, in the launcher alone. Cyvern, Hotdog Storm, Mazinger Z and Sengeki Striker now turn the same way as the other games.
 - **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
