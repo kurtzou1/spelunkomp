@@ -645,9 +645,12 @@ Where every turn is alike, the turns are worked out all at once rather than one 
 same each turn, so once the last turn has read it, each turn after leaves the registers as they are and costs the same
 cycles. The number of turns is the number begun under the block's stop, and the cycles and the moving times go on by
 that many turns' cycles. The blitter's status is alike up to the last turn whose read comes before the list's end
-(found by halving, Bus::ReadSteady being true up to a cycle and at every one before it). A timer's count, which reads
-otherwise each turn, is still worked out turn by turn. On Muchi Muchi Pork!'s stage 1 boss that is about 100,000
-turns a frame once each: about 7% of the headless runner's time there.
+(found by halving, Bus::ReadSteady being true up to a cycle and at every one before it). A timer's count falls at each
+of its periods until it underflows: the test is a threshold against the count, so the turns whose test still passes
+are worked out from where the count meets the threshold (found by halving, on the count's own periods), before the
+underflow; a test that depends on the count in another way, and turns whose read comes after the underflow, are run
+turn by turn. On Muchi Muchi Pork!'s stage 1 boss the turns waiting on a timer were about 100,000 a frame once each,
+about 7% of the headless runner's time there.
 
 With the slowdown off the timing model is not there to call, and the translated wait turns in its own block until its
 stop: on the Steam Deck, with the slowdown off, Muchi Muchi Pork!'s frame spent 18% of its time there. The dispatcher

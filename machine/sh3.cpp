@@ -444,6 +444,10 @@ namespace {
     bool IsTcnt(uint32 a) {
         return a == 0xFFFFFE98u || a == 0xFFFFFEA4u || a == 0xFFFFFEB0u;
     }
+    uint64 PollTimerPeriod(uint16 tcr) {
+        static const uint64 kDivide[8] = {4, 16, 64, 256, 256, 256, 256, 256};
+        return 4 * kDivide[tcr & 7];
+    }
 } // namespace
 
 // (what the loop may read: a timer's count, worked out for each turn's read; a word of main RAM, which nothing writes
@@ -726,10 +730,12 @@ void SH3::PollTurn(uint32 target) {
         }
         return turns;
     };
-    // (all the turns at once, where every one is alike: a word of main RAM, which reads the same every turn, or the
+    // (all the turns at once, where every one is alike: a word of main RAM, which reads the same every turn, the
     // blitter's status while it reads as the last read did (Bus::ReadSteady: true up to a cycle, and at every earlier
-    // one). The registers as the last turn left them, which the turns seen already did; the cycles and the moving
-    // times by the turns' cycles. 0: not all alike, the turn by turn way instead)
+    // one), or a timer's count, which falls each turn: the turns whose test still passes are found from where the
+    // count meets the test's threshold, before the underflow. The registers as the last turn left them, which the
+    // turns seen already did; the cycles and the moving times by the turns' cycles. 0: not all alike, the turn by
+    // turn way instead)
     auto allAtOnce = [&]() -> uint64 {
         if (cycles >= blockStop || interruptReady) {
             return 0;
@@ -759,6 +765,132 @@ void SH3::PollTurn(uint32 target) {
                 }
                 n = lo;
             }
+        } else if (!poll.status && IsTcnt(address)) {
+            // (a timer's count changes each turn: its value falls at every period until the underflow, so the turns
+            // whose test still passes are found from where the value meets the test's threshold, and the turns after
+            // them run one by one. One whose read crosses the underflow is left to those turns as well)
+            const uint64 start = cycles;
+            const uint32 reg = address & ~3u;
+            const int which = static_cast<int>((reg - 0xFFFFFE98u) / 12u);
+            const Timer &t = tmu[which];
+            const bool running = (TSTR & (1u << which)) != 0;
+            const uint64 period = PollTimerPeriod(t.TCR);
+            auto continues = [&](uint32 v) {
+                const uint32 r0 = v - (poll.m0 == poll.n0 ? v : R[poll.m0]);
+                const uint32 rn = poll.n1 == poll.n0 ? r0 : R[poll.n1];
+                const uint32 rm = poll.m1 == poll.n0 ? r0 : R[poll.m1];
+                return rn > rm;
+            };
+            if (!continues(R[poll.n0])) {
+                return 0; // (the loop's test fails at its first turn: the block runs it)
+            }
+            auto tcntAt = [&](uint64 readCycle) -> uint32 {
+                Timer was[3];
+                std::memcpy(was, tmu, sizeof tmu);
+                const uint64 nowWas = cycles;
+                cycles = readCycle;
+                const uint32 got = ReadSlow(reg, 4);
+                std::memcpy(tmu, was, sizeof tmu);
+                cycles = nowWas;
+                return got;
+            };
+            const bool depends =
+                poll.m0 != poll.n0 && ((poll.n1 == poll.n0 && poll.m1 != poll.n0) || (poll.n1 != poll.n0 && poll.m1 == poll.n0));
+            uint64 skip = n;
+            if (depends && !running) {
+                // (a stopped timer reads the same every turn, so its count decides every test after the first)
+                skip = continues(t.TCNT) ? n : 1;
+            } else if (depends) {
+                // (the read of a turn whose test is checked: before the timer's underflow, or the turns after that
+                // one decide the rest and are run one by one)
+                uint64 tested = n;
+                const uint64 overflow = t.base + (static_cast<uint64>(t.TCNT) + 1) * period;
+                if (start < t.base || start + poll.readAt >= overflow) {
+                    tested = 1;
+                } else {
+                    const uint64 before = 2 + (overflow - 1 - start - poll.readAt) / poll.cost;
+                    tested = std::min(tested, before);
+                }
+                if (tested == 1) {
+                    if (n > 1) {
+                        return 0; // (the first read is past the underflow: let the turns be run one by one)
+                    }
+                    skip = 1;
+                } else {
+                    auto vAt = [&](uint64 k) -> uint32 {
+                        const uint64 readCycle = start + (k - 1) * poll.cost + poll.readAt;
+                        return t.TCNT - static_cast<uint32>((readCycle - t.base) / period);
+                    };
+                    auto firstAtMost = [&](uint32 bound) -> uint64 {
+                        // (first k in [1, tested - 1] with vAt(k) <= bound: vAt falls from one k to the next)
+                        if (vAt(1) <= bound) {
+                            return 1;
+                        }
+                        if (vAt(tested - 1) > bound) {
+                            return 0;
+                        }
+                        uint64 lo = 1, hi = tested - 1;
+                        while (hi - lo > 1) {
+                            const uint64 mid = lo + (hi - lo) / 2;
+                            (vAt(mid) <= bound ? hi : lo) = mid;
+                        }
+                        return hi;
+                    };
+                    auto hit = [&](uint64 begin, uint64 length) -> uint64 {
+                        // (first k under `tested` whose value is in [begin, begin + length) modulo 2^32)
+                        if (!length) {
+                            return 0;
+                        }
+                        if (length >= 0x100000000ull) {
+                            return 1;
+                        }
+                        const uint64 last = begin + length - 1;
+                        uint64 found = 0;
+                        auto one = [&](uint32 lo, uint32 hi) {
+                            const uint64 k = firstAtMost(hi);
+                            if (k && vAt(k) >= lo) {
+                                found = found ? std::min(found, k) : k;
+                            }
+                        };
+                        if (last <= 0xFFFFFFFFull) {
+                            one(static_cast<uint32>(begin), static_cast<uint32>(last));
+                        } else {
+                            one(static_cast<uint32>(begin), 0xFFFFFFFFu);
+                            one(0, static_cast<uint32>(last - 0x100000000ull));
+                        }
+                        return found;
+                    };
+                    uint64 bad = 0; // (earliest turn under `tested` whose test fails; 0: none)
+                    if (poll.n1 == poll.n0) {
+                        // (r0 = v - R[m0], compared with R[m1]: false where (v - R[m0]) modulo 2^32 <= R[m1])
+                        bad = hit(R[poll.m0], static_cast<uint64>(R[poll.m1]) + 1);
+                    } else {
+                        // (R[n1] > r0: false where (v - R[m0]) modulo 2^32 >= R[n1])
+                        const uint32 threshold = R[poll.n1];
+                        bad = hit(static_cast<uint32>(R[poll.m0] + threshold), 0x100000000ull - threshold);
+                    }
+                    if (bad) {
+                        skip = bad;
+                    } else if (tested < n) {
+                        return 0; // (the loop goes on past the underflow: run its turns one by one)
+                    }
+                }
+            }
+            lastRead = start + (skip - 1) * poll.cost + poll.readAt;
+            const uint32 loaded = tcntAt(lastRead);
+            R[poll.n0] = loaded;
+            R[poll.n3] = loaded;
+            T = 1;
+            cycles = start + skip * poll.cost;
+            for (int i = 0; i < kPollTimes; i++) {
+                if (poll.moved & (1u << i)) {
+                    PollTime(memoryTiming, i) += skip * poll.cost;
+                }
+            }
+            if (poll.moved & (1u << kPollTimes)) {
+                memoryTiming.portBase += skip * poll.cost;
+            }
+            return skip;
         } else {
             return 0;
         }

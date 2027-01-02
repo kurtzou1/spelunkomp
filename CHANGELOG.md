@@ -78,6 +78,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Less work for the SH-2 games** (Strikers 1945 II and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki
   Striker), most with Slowdown on Arcade perfect: the turns a game spends waiting for the next frame are worked out at once. The games run the same,
   frame for frame. By Arcade Laoban, from the Switch port.
+- **Less work waiting on a timer** (CV1000, Slowdown on Arcade perfect): the turns a game spends polling a timer's count are
+  worked out at once, as the RAM and blitter waits already were. The games run the same, frame for frame.
 - **Fingers only in most games** (Android, Touch profile; issue #396), 59 more: a second finger on the picture is Bomb; under or
   beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
