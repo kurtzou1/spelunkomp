@@ -912,6 +912,21 @@
 		<rom name="eeprom-s1945iii.bin" size="256" crc="b39f3604" sha1="d7c66210598096fcafb20adac2f0b293755f4926"/>
 		<rom name="3_data.u1" size="524288" crc="8ff5f7d3" sha1="420a3d7f2d5ab6a56789d36b418431f12f5f73f5"/>
 	</game>
+	<game name="s1945j" cloneof="s1945" romof="s1945">
+		<description>Strikers 1945 (Japan)</description>
+		<year>1995</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1-u40.bin" size="262144" crc="c00eb012" sha1="080dae010ca83548ebdb3324585d15e48baf0541"/>
+		<rom name="2-u41.bin" size="262144" crc="3f5a134b" sha1="18bb3bb1e1adadcf522795f5cf7d4dc5a5dd1f30"/>
+		<rom name="u61.bin" merge="u61.bin" size="2097152" crc="a839cf47" sha1="e179eb505c80d5bb3ccd9e228f2cf428c62b72ee"/>
+		<rom name="u20.bin" merge="u20.bin" size="2097152" crc="28a27fee" sha1="913f3bc4d0c6fb6b776a020c8099bf96f16fd06f"/>
+		<rom name="u22.bin" merge="u22.bin" size="2097152" crc="ca152a32" sha1="63efee83cb5982c77ca473288b3d1a96b89e6388"/>
+		<rom name="u21.bin" merge="u21.bin" size="2097152" crc="c5d60ea9" sha1="e5ce90788211c856172e5323b01b2c7ab3d3fe50"/>
+		<rom name="u23.bin" merge="u23.bin" size="2097152" crc="48710332" sha1="db38b732a09b31ce55a96ec62987baae9b7a00c1"/>
+		<rom name="u34.bin" merge="u34.bin" size="2097152" crc="aaf83e23" sha1="1c75d09ff42c0c215f8c66c699ca75688c95a05e"/>
+		<rom name="3-u63.bin" merge="3-u63.bin" size="131072" crc="42d40ae1" sha1="530a5a3f78ac489b84a631ea6ce21010a4f4d31b"/>
+		<rom name="u1.bin" merge="u1.bin" size="262144" crc="dee22654" sha1="5df05b0029ff7b1f7f04b41da7823d2aa8034bd2"/>
+	</game>
 	<game name="samuraia">
 		<description>Samurai Aces (World)</description>
 		<year>1993</year>

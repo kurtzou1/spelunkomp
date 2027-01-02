@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "s1945j"
+title = "Strikers 1945"
+series = ["Strikers 1945"]
+released = "1995"
+developer = ["Psikyo"]
+board = "psikyo"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 2 }
+status = "beta"
+version_of = "s1945"
+features = ["online", "rollback", "training", "side-art", "replays", "hit-boxes", "stages", "crt", "save-states"]

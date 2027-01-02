@@ -20,7 +20,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TILE, COLUMNS = (240, 320), 9
 # (versions whose title is the same picture as another's)
-SAME = {"donpachi": "donpachij", "ketikd": "ket", "ketarr": "ket"}
+SAME = {"donpachi": "donpachij", "ketikd": "ket", "ketarr": "ket", "s1945j": "s1945"}
 
 
 def sheet(pictures, out, tile, columns, gap=8, back="#0B0B14"):

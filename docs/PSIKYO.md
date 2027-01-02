@@ -12,6 +12,11 @@ frame is 59.92 Hz, 320 x 224, on a monitor on its side (`rotate = 270`) but for 
 | `sh302c` | Gunbird (1994) | 8 MHz | YM2610 at 8 MHz | a tile bank bit in each layer's control word |
 | `sh404` | Strikers 1945 (1995), Tengai (1996) | 8 MHz | YMF278B at 33.87 MHz | a PIC holds the tile banks, and a table Strikers 1945 asks it for |
 
+Strikers 1945 is here in two programs: the World one (`s1945`) and the Japanese one (`s1945j`). Their work RAM is the same;
+some of the code, and what the PIC answers, is not. The Japanese one has no use for the region jumpers, and its code for a
+continue takes another way from the fifth stage on (00631A; read, not played). The pilots' pictures after the first loop,
+and what chooses them (the word at FE2BE8: 0 with the medals, 1 without, 2 after a continue), are the same in both.
+
 (Battle K-Road, on SH302C too, is a fighting game: not here.)
 
 The build defines `SPELUNK_CAVE68K` (what every 68000 board here shares), `SPELUNK_PSIKYO` and `SPELUNK_M68020`, and

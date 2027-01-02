@@ -9,6 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Screen, in the launcher alone. Cyvern, Hotdog Storm, Mazinger Z and Sengeki Striker now turn the same way as the other games.
 - **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
   ROM set plays them all, and a set of the Japanese B version, or the European, Korean or Chinese one, now works by itself.
+- **Strikers 1945: the Japanese version** (`s1945j`), in Strikers 1945's tile (its Version list), with the same training mode, hit boxes
+  and board settings.
 - **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs
   and lost ships, and its shots if you like. Record replay makes one beside the replay. An older replay
   gets its ghost once it has been played to its end. Off unless chosen, not online. By Arcade Laoban, from the Switch port.
