@@ -124,10 +124,10 @@ public:
                 }
             }
             if (const auto *bomb = spelunk::GhostTrack::Last(m_ghost.bombed, at, 49)) { // (a bomb: a ring going out)
-                const float t = static_cast<float>(at - bomb->at), far = 12 + t * 2;
+                const float t = static_cast<float>(at - bomb->at), reach = 12 + t * 2;
                 const int left = static_cast<int>(255 - t * 5);
-                Ring(shape, bomb->x, bomb->y, far + 1.5f, 7, Color(6, 16, 48, left));
-                Ring(shape, bomb->x, bomb->y, far, 4, Color(70, 160, 255, left));
+                Ring(shape, bomb->x, bomb->y, reach + 1.5f, 7, Color(6, 16, 48, left));
+                Ring(shape, bomb->x, bomb->y, reach, 4, Color(70, 160, 255, left));
             }
             lost = spelunk::GhostTrack::Last(m_ghost.lost, at, 360);
             // (its way from here: the dots grow towards where it is going)

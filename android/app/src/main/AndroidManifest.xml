@@ -40,10 +40,11 @@
              monitor stood on its side (most of these) allows the phone upright as well: port/main.cpp sets the hint
              again for it, and each game's activity starts as the phone is held (fullUser) -->
         <meta-data android:name="SDL_ENV.SDL_ORIENTATIONS" android:value="LandscapeLeft LandscapeRight" />
+        <!-- (singleTop, not singleTask: with that the app's icon goes back to the launcher and ends the game left under way) -->
         <activity
             android:name=".LauncherActivity"
             android:label="@string/app_name"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true">

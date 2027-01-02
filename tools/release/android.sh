@@ -67,13 +67,14 @@ pgo_prepare "$NDK_BIN/clang" run-pgo-linux.sh
 PATH=$PATH_BEFORE
 ANDROID="-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static -Wno-deprecated"
 
-# SDL 3 as a shared library (SDL's Java half loads libSDL3.so by name)
+# SDL 3 as a shared library (SDL's Java half loads libSDL3.so by name), built again when our changes to it do (as lib.sh's sdl_static)
 sdl_source
-if [ ! -f "$DEPS/sdl-android/lib/libSDL3.so" ]; then
+if [ ! -f "$DEPS/sdl-android/lib/libSDL3.so" ] || ! cmp -s "$ROOT/tools/release/patch_sdl.py" "$DEPS/sdl-android/patch_sdl.py"; then
     setup_ccache release-android
     cmake -S "$DEPS/SDL3-$SDL_VERSION" -B "$DEPS/sdl-android-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON \
         -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DCMAKE_INSTALL_PREFIX="$DEPS/sdl-android" $CCACHE_ARGS $ANDROID >/dev/null 2>&1
     cmake --build "$DEPS/sdl-android-build" --target install >/dev/null
+    cp "$ROOT/tools/release/patch_sdl.py" "$DEPS/sdl-android/"
 fi
 # (the NDK's toolchain file warns of CMake versions to come, at length: that is left out of what is shown)
 # (the flags given every time, empty without PGO: a build folder's cache would keep the last ones)

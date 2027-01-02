@@ -71,6 +71,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Daioh, Dogyuun, Gunbird and others), so the game begun was not quite a fresh one.
 - **SaiDaiOuJou: no stage after loading a save state** made in the middle of one, when the game had just been started: side art that
   follows the stage and the score by stage waited for the next game.
+- **The game no longer crashes as it is put aside** (Android, Home) on a 120 Hz screen.
+- **A game put aside is still there on coming back by the app's icon** (Android), which went back to the launcher and ended it.
+- **Online, Cave's CV1000 games no longer stop for a moment** on a phone (Android), once a match, the first time the other player's
+  controls came late.
 - **Less work for the SH-2 games** (Strikers 1945 II and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki
   Striker), most with Slowdown on Arcade perfect: the turns a game spends waiting for the next frame are worked out at once. The games run the same,
   frame for frame. By Arcade Laoban, from the Switch port.

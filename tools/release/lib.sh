@@ -141,7 +141,7 @@ pgo_made() {
       echo "built $(date -u +%Y-%m-%dT%H:%MZ)"; } > "$1"
 }
 
-# SDL 3's source, checked against its published checksum, with our one change (patch_sdl.py): $DEPS/SDL3-$SDL_VERSION
+# SDL 3's source, checked against its published checksum, with our changes (patch_sdl.py): $DEPS/SDL3-$SDL_VERSION
 sdl_source() {
     if [ ! -d "$DEPS/SDL3-$SDL_VERSION/src" ]; then
         [ -f "$DEPS/SDL3-$SDL_VERSION.tar.gz" ] || curl -fsSL -o "$DEPS/SDL3-$SDL_VERSION.tar.gz" \

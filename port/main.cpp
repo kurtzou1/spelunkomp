@@ -6022,6 +6022,12 @@ int main(int argc, char **argv) {
                 netResetsSeen = 0;
                 netGuest = !net->Hosting();
                 bootUnseen(net.get()); // (straight to the title, as the host has it: both sides alike)
+                // (the room of both moments rollback keeps, made now: the second is first needed when the other side's
+                // controls first come late, and making it then, 64 MB of VRAM on a CV1000, held a phone's picture 80 ms)
+                for (const int which : {0, 1}) {
+                    hw.NetKeep(which);
+                    hw.NetDrop(which);
+                }
                 localIn = false;
                 frameCount = 0;
                 // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random)
